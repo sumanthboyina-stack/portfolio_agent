@@ -3,8 +3,6 @@ Chat routing — one pure function decides what a message becomes.
 
     chat      the conversational tool-calling agent (cheap, read-only)
     predict   the full APEX panel on named ticker(s) (paid; saves a private prediction)
-    resolve   a full analysis was asked for but no ticker is named: try to resolve a company from the message and confirm it,
-              else ask which stock
 
 Rules (see openspec/changes/chat-portfolio-assistant/specs/chat-routing):
   * Personal / portfolio phrasing ("my portfolio", "what I own", "should I trim", "where should it go") is ALWAYS chat. It never
@@ -12,6 +10,9 @@ Rules (see openspec/changes/chat-portfolio-assistant/specs/chat-routing):
   * Predict needs an explicit predict phrase AND a ticker (named in this message, or — for a short follow-up such as "should I buy?"
     when the message is not personal or about the market at large — the one the session is already discussing). Message length
     never decides it: a bare "NVDA" or "NVDA news" is chat, with a hint to type "Analyze NVDA".
+  * A predict phrase with no ticker (e.g. "analyze the strong buy signals from last month", "deep dive on Microsoft") is chat: the
+    conversational LLM agent reads the intent itself and has tools to look up a company or the latest opportunities. The page never
+    asks the user to pick a ticker.
   * Broad, comparison and screening questions are chat even when they mention tickers.
 
 No Streamlit, no database, no network: the page and the tests call the same code.
@@ -61,7 +62,7 @@ _REFERENCE_RE = re.compile(r"\b(it|this|that|this one|that one|the stock|the com
 
 @dataclass(frozen=True)
 class Route:
-    mode: str                                   # "chat" | "predict" | "resolve"
+    mode: str                                   # "chat" | "predict"
     tickers: list[str] = field(default_factory=list)   # tickers the chosen mode works on
     suggest: str | None = None                  # a hint to show under a chat answer (e.g. 'Analyze NVDA')
     reason: str = ""                            # why (for logs and tests)
@@ -97,7 +98,7 @@ def route_message(query: str, mentioned_tickers: list[str] | tuple[str, ...] = (
             return Route("chat", session, None, "predict phrase about the market")
         if session and (_REFERENCE_RE.search(q) or len(q.split()) <= 4):
             return Route("predict", session[:1], None, "follow-up on the session ticker")
-        return Route("resolve", [], None, "predict phrase, no ticker")
+        return Route("chat", session, None, "predict phrase, no ticker: the chat agent reads the intent")
 
     if mentioned:
         suggest = None

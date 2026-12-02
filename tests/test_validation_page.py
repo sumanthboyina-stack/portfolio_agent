@@ -203,7 +203,7 @@ def test_portfolio_watchlist_and_opportunities_are_compared_on_one_screen_withou
     assert len(at.tabs) == 0
     assert [m.label for m in at.metric] == ["Portfolio", "Watchlist", "Opportunities"]
     md = " ".join(m.value for m in at.markdown)
-    assert ">Portfolio</th>" in md and ">Opportunities</th>" in md                    # one grid, groups as columns
+    assert "5-Day · Portfolio" in md and "5-Day · Opportunities" in md                  # one table: a row per horizon and group
 
 
 def test_each_group_is_scored_on_its_own_rows_not_mixed_together():
@@ -229,3 +229,16 @@ def test_a_viewer_with_no_holdings_or_watchlist_is_not_shown_everyones_data():
     assert not at.exception, [e.value for e in at.exception]
     assert any("No scored predictions yet" in i.value for i in at.info)                 # nothing of the viewer's, nothing of everyone's
     assert not at.metric
+
+
+def test_all_horizons_are_rows_of_one_table():
+    _insert_rows(n_dates=12)
+    _insert_other_horizon(21, n_dates=11)
+    _insert_opportunities(n_dates=3)
+    at = _run(AppTest.from_function(_app, default_timeout=120))
+    assert not at.exception, [e.value for e in at.exception]
+    grids = [m.value for m in at.markdown if "<table" in m.value]
+    assert len(grids) == 1                                                             # not one grid per horizon
+    for row in ("5-Day · Portfolio", "21-Day · Portfolio", "5-Day · Opportunities"):
+        assert row in grids[0]
+    assert grids[0].index("5-Day · Opportunities") < grids[0].index("21-Day · Portfolio")   # horizons in blocks

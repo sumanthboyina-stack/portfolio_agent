@@ -6,7 +6,7 @@ The Validation page scored only the viewer's own held and watched tickers, fixed
 
 ## What Changes
 
-- One screen, no tabs: Portfolio, Watchlist and Opportunities side by side. Each group's days of results and evidence level show in a block; for each horizon one four-check grid has the groups as columns; two comparison charts (return vs SPY by rating, score-vs-result trend) draw one series per group.
+- One screen, no tabs: Portfolio, Watchlist and Opportunities side by side. Each group's days of results and evidence level show in a block; one table holds every horizon, with a row per horizon and group and a column per check; two comparison charts (return vs SPY by rating, score-vs-result trend) draw one series per group.
 - The history table is one table with a Group column.
 - A viewer with no holdings (or no watchlist) gets an empty group, never everyone's data.
 - Fix: the history query now returns `trigger_type`, so opportunity rows can be recognised.

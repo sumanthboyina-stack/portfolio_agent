@@ -83,14 +83,15 @@ def test_non_personal_phrasing_is_not_flagged_personal(q):
 
 # ── predict needs a phrase AND a ticker; length never decides ─────────────────
 
-def test_predict_phrase_without_a_ticker_resolves_or_asks_and_never_guesses_from_wording():
+def test_predict_phrase_without_a_ticker_goes_to_the_chat_agent_never_a_ticker_prompt():
     r = route_message("deep dive on Microsoft", [], [])
-    assert r.mode == "resolve" and r.tickers == []
+    assert r.mode == "chat" and r.tickers == []
+    assert mode("analyze the strong buy signals from last 1 month", []) == "chat"
     assert mode("analyze the market", []) == "chat"                                   # about the market at large
     assert mode("analyze tech stocks for me", []) == "chat"
     assert mode("analyze it", [], ["NVDA"]) == "predict"                              # a short follow-up on the session ticker
     assert route_message("analyze it", [], ["NVDA"]).tickers == ["NVDA"]
-    assert mode("analyze it", [], []) == "resolve"
+    assert mode("analyze it", [], []) == "chat"
 
 
 def test_predictions_is_not_predict():
@@ -120,22 +121,19 @@ def test_route_is_a_frozen_dataclass_with_defaults():
         r.mode = "predict"
 
 
-# ── the page uses this function, and only resolves a company in the "resolve" case ──
+# ── the page uses this function and has no ticker-selection prompt ──
 
-def test_page_routes_through_route_message_and_has_no_inline_predict_keyword_set():
+def test_page_routes_through_route_message_and_has_no_ticker_prompt():
     src = PAGE.read_text()
     assert "route_message(user_input" in src
     assert "_predict_kw" not in src and "_wants_prediction" not in src
-    assert src.count("_search_ticker_by_name(user_input)") == 1              # one call site...
-    block = src.split('if route.mode == "chat":')[1]
-    chat_part, rest = block.split('elif route.mode == "predict":')
-    predict_part, resolve_part = rest.split("    else:\n", 1)
-    assert "_search_ticker_by_name" not in chat_part and "_search_ticker_by_name" not in predict_part
-    assert "_search_ticker_by_name(user_input)" in resolve_part.split("\n\n")[0] + resolve_part   # ...and it is in the resolve branch
+    assert "_search_ticker_by_name" not in src
+    assert "awaiting_ticker" not in src and "ticker_confirm" not in src
+    assert "Which stock would you like" not in src
 
 
 def test_a_personal_message_never_calls_search_ticker_by_name(monkeypatch):
-    """Drive the page's branch logic with the real routing function and a spy: only mode == 'resolve' may call the resolver."""
+    """Drive the page's branch logic with the real routing function and a spy: no message may route to a resolver."""
     calls = []
     for q in ["Analyze my portfolio", "analyze my holdings", "should I trim", "where should I put $5,000", "NVDA news", "NVDA"]:
         r = route_message(q, ["NVDA"] if "NVDA" in q else [], [])

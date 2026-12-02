@@ -39,7 +39,7 @@ from web.styles import (
     SUCCESS_LIGHT, WARNING_LIGHT, DANGER_LIGHT, PRIMARY_LIGHT,
 )
 from web.chat.routing import route_message
-from web.chat.tools import _CHAT_TOOLS, _execute_chat_tool, _search_ticker_by_name
+from web.chat.tools import _CHAT_TOOLS, _execute_chat_tool
 from web.chat.rendering import (
     _build_plan, _render_plan_card, _render_prediction_card, render_action_permission_and_fit,
     render_position_view, render_trade_plan_and_sizing,
@@ -255,12 +255,10 @@ def _init_state():
         "session_id":            None,
         "messages":              [],
         "current_tickers":       [],
-        "awaiting_ticker":       False,
         "pending_query":         "",
         "session_tickers":       [],
         "last_rec":              "",
         "chat_no_ticker":        False,
-        "ticker_confirm":        None,  # {"ticker": str, "name": str, "query": str, "intent": str}
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -275,7 +273,6 @@ def _new_chat():
     st.session_state.session_id      = sid
     st.session_state.messages        = []
     st.session_state.current_tickers = []
-    st.session_state.awaiting_ticker = False
     st.session_state.pending_query   = ""
     st.session_state.session_tickers = []
     st.session_state.last_rec        = ""
@@ -292,7 +289,6 @@ def _load_chat(session_id: str):
         for m in msgs
     ]
     st.session_state.current_tickers = []
-    st.session_state.awaiting_ticker = False
 
 
 # ── Sidebar: chat history ─────────────────────────────────────────────────────
@@ -520,69 +516,6 @@ for msg in st.session_state.messages:
             else:
                 st.markdown(msg.get("content", ""))
 
-# ── Ticker confirmation prompt ("Did you mean X?") ───────────────────────────
-
-if st.session_state.get("ticker_confirm"):
-    _tc = st.session_state.ticker_confirm
-    with st.chat_message("assistant"):
-        st.markdown(
-            f"I found **{_tc['name']}** (`{_tc['ticker']}`) -- is that the company you meant?"
-        )
-        _c1, _c2, _c3 = st.columns([1, 1, 2])
-        with _c1:
-            if st.button(f"Yes, analyze {_tc['ticker']}", type="primary", key="tc_yes",
-                         icon=material("check_circle")):
-                st.session_state.current_tickers = [_tc["ticker"]]
-                st.session_state.ticker_confirm  = None
-                st.session_state.awaiting_ticker = False
-                st.rerun()
-        with _c2:
-            if st.button("Different company", key="tc_no", icon=material("search")):
-                st.session_state.ticker_confirm  = None
-                st.session_state.awaiting_ticker = True
-                st.rerun()
-
-# ── Ticker selection prompt (fallback when auto-resolve fails) ────────────────
-
-elif st.session_state.awaiting_ticker:
-    with st.chat_message("assistant"):
-        st.markdown(
-            "**Which stock would you like me to analyze?** "
-            "You can type a ticker (e.g. NVDA) or a company name (e.g. Nvidia):"
-        )
-        wl = _load_watchlist()
-        col_sel, col_text = st.columns([2, 1])
-        with col_sel:
-            selected = st.multiselect("Watchlist tickers", wl,
-                                      label_visibility="collapsed", key="ticker_select")
-        with col_text:
-            manual = st.text_input("Ticker or company name",
-                                   label_visibility="collapsed", key="ticker_text",
-                                   placeholder="e.g. NVDA or Nvidia")
-
-        if st.button("Analyze", type="primary", key="confirm_tickers",
-                     icon=material("play_arrow")):
-            manual_list = [t.strip() for t in manual.split(",") if t.strip()]
-            # Try to resolve any company names in the manual input
-            resolved = []
-            for item in manual_list:
-                found = _extract_tickers(item)
-                if found:
-                    resolved.extend(found)
-                else:
-                    tk, _ = _search_ticker_by_name(item)
-                    if tk:
-                        resolved.append(tk)
-                    else:
-                        resolved.append(item.upper())
-            chosen = list(dict.fromkeys(selected + resolved))
-            if chosen:
-                st.session_state.current_tickers = chosen
-                st.session_state.awaiting_ticker  = False
-                st.rerun()
-            else:
-                st.warning("Please select or enter at least one ticker or company name.")
-
 # ── Chat input ────────────────────────────────────────────────────────────────
 
 user_input = st.chat_input(
@@ -609,27 +542,14 @@ if user_input:
     tickers = _extract_tickers(user_input)
     route = route_message(user_input, tickers, st.session_state.current_tickers)
     st.session_state.route_suggest = route.suggest
-    st.session_state.ticker_confirm = None
     if route.mode == "chat":
-        # Personal / portfolio, broad, comparison and plain questions. Only tickers named in THIS message (or, for a general
-        # follow-up, the session's) are kept as context; nothing here can start APEX or resolve a company name.
+        # Everything that is not an explicit "analyze <ticker>": personal / portfolio, broad, comparison and plain questions, and
+        # analysis requests with no ticker. The chat agent (an LLM with tools) works out the intent; nothing here can start APEX.
         st.session_state.current_tickers = route.tickers
         st.session_state.chat_no_ticker  = True
     elif route.mode == "predict":
         st.session_state.current_tickers = route.tickers
         st.session_state.chat_no_ticker  = False
-    else:
-        # "resolve": a full analysis was asked for but no ticker is named. Try to resolve a company from the message and confirm it
-        # with the user instead of silently assuming; otherwise ask which stock.
-        st.session_state.current_tickers = []
-        st.session_state.chat_no_ticker  = False
-        _candidate_tk, _candidate_name = _search_ticker_by_name(user_input)
-        if _candidate_tk:
-            st.session_state.ticker_confirm = {
-                "ticker": _candidate_tk, "name": _candidate_name, "query": user_input, "intent": "predict",
-            }
-        else:
-            st.session_state.awaiting_ticker = True
 
     st.rerun()
 
@@ -640,8 +560,6 @@ _no_ticker   = st.session_state.get("chat_no_ticker", False)
 _has_message = (
     st.session_state.messages
     and st.session_state.messages[-1]["role"] == "user"
-    and not st.session_state.awaiting_ticker
-    and not st.session_state.get("ticker_confirm")
 )
 
 if _has_message and (_has_ticker or _no_ticker):

@@ -153,19 +153,22 @@ for _col, (_label, _seg, _desc) in zip(_cols, _GROUPS):
                   delta=f"{_H_LABELS.get(_best, f'{_best}d')} calls · {_g['tickers']} tickers · {_level}", delta_color="off",
                   help=f"Scored predictions on {_desc}. Firm conclusions need {scorecard_mod.ESTABLISHED_DATES}+ days.")
 
-# ── Scorecard grids: four checks (rows) x the groups (columns), one grid per horizon ──
+# ── One table: a row per horizon and group, a column per check ───────────────
 
-for _h in _horizons:
-    _have = [(l, _groups[l]["cards"][_h]) for l, _s, _d in _GROUPS if l in _groups and _h in _groups[l]["cards"]]
-    if not _have:
-        continue
-    st.markdown(f"**{_H_LABELS.get(_h, f'{_h}-Day')} calls** · predictions that looked {_h} trading days ahead")
-    _cols_h = [(l, f"{l}: {c.evidence.n_dates} days of results so far at this horizon.") for l, c in _have]
-    _rows_h = []
-    for _i, _key in enumerate(_ROW_TITLES):
-        _tip = scorecard_mod.plain_tooltip(_have[0][1].items[_i]).split("\n")[0]
-        _rows_h.append((_ROW_TITLES[_key], _tip, [c.items[_i] for _l, c in _have]))
-    st.markdown(grid_html(_cols_h, _rows_h), unsafe_allow_html=True)
+_check_cols = []
+for _i, _key in enumerate(_ROW_TITLES):
+    _first = next(g["cards"][h].items[_i] for g in _groups.values() for h in sorted(g["cards"]))
+    _check_cols.append((_ROW_TITLES[_key], scorecard_mod.plain_tooltip(_first).split("\n")[0]))
+_rows_all = []
+for _h in _horizons:                                            # horizons in blocks, the groups side by side within each
+    for _label, _seg, _desc in _GROUPS:
+        _card_h = _groups.get(_label, {}).get("cards", {}).get(_h)
+        if _card_h is None:
+            continue
+        _rows_all.append((f"{_H_LABELS.get(_h, f'{_h}-Day')} · {_label}",
+                          f"{_label}, predictions that looked {_h} trading days ahead: {_card_h.evidence.n_dates} days of results so far.",
+                          list(_card_h.items)))
+st.markdown(grid_html(_check_cols, _rows_all), unsafe_allow_html=True)
 st.caption("Hover any number for what it means and its likely range. Opportunities are market-only forecasts, the same for every viewer."
            + ("" if all(g["prices"] for g in _groups.values()) else " Price-based baselines are skipped for a list this long."))
 
