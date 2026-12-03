@@ -127,7 +127,7 @@ def _default_opener(ip: str, port: int, scheme: str, host: str, target: str, hea
         pool = urllib3.HTTPSConnectionPool(ip, port=port, timeout=t, cert_reqs="CERT_REQUIRED", assert_hostname=host,
                                            server_hostname=host, retries=False)
     else:
-        pool = urllib3.HTTPConnectionPool(ip, port=port, timeout=t, retries=False)
+        pool = urllib3.HTTPConnectionPool(ip, port=port, timeout=t, retries=False)  # nosemgrep: python.lang.security.audit.network.http-not-https-connection.http-not-https-connection -- plain http to public pages is intended; IP is validated public, no redirects/cookies/credentials
     resp = pool.urlopen("GET", target, headers=headers, redirect=False, retries=False, preload_content=False, timeout=t)
 
     def chunks():

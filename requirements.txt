@@ -25,6 +25,7 @@ python-dotenv==1.2.2
 # Database (SQLite is bundled with Python — no extra install needed)
 # Web dashboard
 streamlit>=1.42.0
+streamlit-aggrid==1.2.1.post2   # web/pages/1_Database.py (was installed locally but undeclared; removed with Streamlit at cut-over)
 Authlib>=1.3.2
 segno>=1.6          # QR code for the phone-push topic (pure Python)
 plotly>=5.0.0

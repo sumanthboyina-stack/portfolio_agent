@@ -21,5 +21,7 @@ const out = resolve(here, '..', 'src', 'api');
 mkdirSync(out, { recursive: true });
 const jsonPath = resolve(out, 'openapi.json');
 writeFileSync(jsonPath, JSON.stringify(JSON.parse(spec), null, 2) + '\n');
+// Format like the committed file (the repo's Prettier config) so regeneration is byte-reproducible and CI's `git diff --exit-code` is meaningful.
+execFileSync('npx', ['prettier', '--write', jsonPath], { stdio: 'inherit' });
 execFileSync('npx', ['openapi-typescript', jsonPath, '-o', resolve(out, 'schema.d.ts')], { stdio: 'inherit' });
 console.log('wrote src/api/openapi.json and src/api/schema.d.ts');
