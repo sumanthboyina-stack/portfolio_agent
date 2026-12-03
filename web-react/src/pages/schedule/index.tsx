@@ -29,6 +29,8 @@ type Kind = components['schemas']['KindOut'];
 type Overview = components['schemas']['ScheduleOverview'];
 
 const ACTIVE = ['queued', 'running'];
+/** The three scheduled batches stay one click away; every other job lives in the collapsed "More jobs" section. */
+const PRIMARY_KINDS = ['morning', 'intraday', 'evening'];
 const SEVERITY: Record<string, string> = {
   succeeded: '#059669',
   failed: '#DC2626',
@@ -149,6 +151,7 @@ export default function Schedule() {
   const [fromStart, setFromStart] = useState(false);
   const [runIdx, setRunIdx] = useState(0);
   const [actionError, setActionError] = useState<unknown>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const kinds = useQuery({ queryKey: ['admin', 'job-kinds'], queryFn: () => api.get<Kind[]>('/admin/jobs/kinds') });
   const jobs = useQuery({
@@ -249,6 +252,34 @@ export default function Schedule() {
     { key: 'status', header: 'Status', render: (r) => runStatusLabel(r.status) },
   ];
 
+  const renderKind = (k: Kind) => {
+    const thisRunning = active?.kind === k.kind;
+    const otherRunning = active !== null && !thisRunning;
+    return thisRunning && active ? (
+      <button
+        key={k.kind}
+        className="btn danger"
+        title="Click to stop this job"
+        disabled={stop.isPending || active.cancel_requested}
+        onClick={() => stop.mutate(active.job_id)}
+      >
+        <Icon name="stop" size={16} /> Stop {k.title}
+      </button>
+    ) : (
+      <button
+        key={k.kind}
+        className="btn"
+        title={k.description}
+        disabled={otherRunning || start.isPending || jobs.isLoading}
+        onClick={() => start.mutate(k.kind)}
+      >
+        <Icon name={KIND_ICON[k.kind] ?? 'play_arrow'} size={16} /> {k.title}
+      </button>
+    );
+  };
+  const moreKinds = (kinds.data ?? []).filter((k) => !PRIMARY_KINDS.includes(k.kind));
+  const moreActive = active !== null && moreKinds.some((k) => k.kind === active.kind);
+
   return (
     <div className="sched">
       <PageHeader
@@ -270,32 +301,18 @@ export default function Schedule() {
         {kinds.isLoading && <Spinner />}
         {kinds.isError && <ErrorNotice error={kinds.error} />}
         <div className="sched-controls">
-          {(kinds.data ?? []).map((k) => {
-            const thisRunning = active?.kind === k.kind;
-            const otherRunning = active !== null && !thisRunning;
-            return thisRunning && active ? (
-              <button
-                key={k.kind}
-                className="btn danger"
-                title="Click to stop this job"
-                disabled={stop.isPending || active.cancel_requested}
-                onClick={() => stop.mutate(active.job_id)}
-              >
-                <Icon name="stop" size={16} /> Stop {k.title}
-              </button>
-            ) : (
-              <button
-                key={k.kind}
-                className="btn"
-                title={k.description}
-                disabled={otherRunning || start.isPending || jobs.isLoading}
-                onClick={() => start.mutate(k.kind)}
-              >
-                <Icon name={KIND_ICON[k.kind] ?? 'play_arrow'} size={16} /> {k.title}
-              </button>
-            );
-          })}
+          {(kinds.data ?? []).filter((k) => PRIMARY_KINDS.includes(k.kind)).map(renderKind)}
         </div>
+        {moreKinds.length > 0 && (
+          <details
+            className="sched-more"
+            open={moreOpen || moreActive}
+            onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+          >
+            <summary>More jobs ({moreKinds.length})</summary>
+            <div className="sched-controls">{moreKinds.map(renderKind)}</div>
+          </details>
+        )}
         <p className="muted caption">
           Running job turns into Stop. Other buttons disable while a job is active. A job runs in the worker process;
           queued jobs start when it picks them up.

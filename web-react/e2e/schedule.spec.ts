@@ -14,8 +14,12 @@ test('admin sees run controls, the seeded finished job, and the 409 / 429 messag
   await signIn(page, 'admin', '/login');
   await page.goto('/schedule');
   await expect(page.getByRole('heading', { name: 'Pipeline Schedule & Logs', exact: true })).toBeVisible();
-  for (const name of ['Morning', 'Evening', 'Weekly Analysis'])
+  for (const name of ['Morning', 'Intraday', 'Evening'])
     await expect(page.getByRole('button', { name: new RegExp(name) }).first()).toBeEnabled();
+  // the rarely used jobs sit in a collapsed section until opened
+  await expect(page.getByRole('button', { name: /Weekly Analysis/ })).toBeHidden();
+  await page.getByText(/More jobs/).click();
+  await expect(page.getByRole('button', { name: /Weekly Analysis/ })).toBeEnabled();
   await expect(page.getByRole('heading', { name: /Job History/ })).toBeVisible();
   await expect(page.getByText('No jobs yet. Run a job to get started.')).toHaveCount(0); // the seeded finished job is listed
   await expect(page.getByRole('button', { name: 'View log' }).first()).toHaveCount(0); // the seeded job has no log file

@@ -30,6 +30,7 @@ class FakeEventSource {
 
 const KINDS = [
   { kind: 'morning', title: 'Morning', description: 'Event detection' },
+  { kind: 'intraday', title: 'Intraday', description: 'Event check' },
   { kind: 'evening', title: 'Evening', description: 'Validate' },
   { kind: 'weekly', title: 'Weekly Analysis', description: 'LLM' },
 ];
@@ -142,6 +143,22 @@ describe('Schedule page', () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.url).toBe(`/api/v1/admin/jobs/${'a'.repeat(32)}/cancel`),
     );
+  });
+
+  it('keeps the scheduled batches up front and tucks every other job into a collapsed "More jobs" section', async () => {
+    setup();
+    const more = (await screen.findByText(/More jobs \(/)).closest('details') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more).toContainElement(screen.getByRole('button', { name: /Weekly Analysis/ }));
+    expect(more).not.toContainElement(screen.getByRole('button', { name: /Morning/ }));
+    expect(more).not.toContainElement(screen.getByRole('button', { name: /Intraday/ }));
+    expect(more).not.toContainElement(screen.getByRole('button', { name: /Evening/ }));
+  });
+
+  it('opens "More jobs" by itself while one of its jobs is active, so its Stop button is reachable', async () => {
+    setup({ jobs: [job({ status: 'running', kind: 'weekly' })] });
+    const stop = await screen.findByRole('button', { name: /Stop Weekly Analysis/ });
+    expect((stop.closest('details') as HTMLDetailsElement).open).toBe(true);
   });
 
   it('disables every start button while a job is queued', async () => {

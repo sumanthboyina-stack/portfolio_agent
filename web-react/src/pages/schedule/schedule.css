@@ -215,3 +215,13 @@
   font-size: 0.8rem;
   color: #b45309;
 }
+
+.sched-more {
+  margin-top: 12px;
+}
+.sched-more > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-muted, inherit);
+  margin-bottom: 8px;
+}
