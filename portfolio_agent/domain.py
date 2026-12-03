@@ -520,6 +520,7 @@ class UserProfile(_DictCompat):
     # Where the numeric limits above come from: 'profile' (risk_profile_settings for the user's investor profile) or
     # 'custom' (the max_* numbers on this row). A bare UserProfile() is 'custom': its numbers are the ones in force.
     limits_source: str = "custom"
+    version: int = 1                    # optimistic-concurrency token (API ETag)
 
     @classmethod
     def from_db_row(cls, row: dict) -> "UserProfile":
@@ -563,6 +564,7 @@ class UserProfile(_DictCompat):
             ),
             owner=row.get("owner"),
             limits_source=row.get("limits_source") or defaults.limits_source,
+            version=_safe_int(row.get("version")) or 1,
         )
 
     def to_dict(self) -> dict:

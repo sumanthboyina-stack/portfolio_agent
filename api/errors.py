@@ -123,6 +123,8 @@ def register_exception_handlers(app: FastAPI) -> None:
         # Requirement 10: a resource that is missing OR belongs to someone else is the same 404; never a 403 that confirms it exists.
         return problem_response(404, detail="Not found.", rid=_rid(request))
 
+    _register_conflicts(app)
+
     @app.exception_handler(PydanticValidationError)
     async def _internal_model_error(request: Request, exc: PydanticValidationError):
         # pydantic's ValidationError subclasses ValueError, but one raised while the SERVER builds a model is our bug, not a 422.
@@ -166,3 +168,39 @@ class ErrorBoundaryMiddleware:
                 raise
             resp = problem_response(500, detail="An internal error occurred.", rid=request_id_from_scope(scope))
             await resp(scope, receive, send)
+
+
+def _register_conflicts(app: FastAPI) -> None:
+    """Requirement 14/17: a stale If-Match -> 412; a domain conflict -> 409. Fixed client-safe wording (service messages can carry an
+    account number or a ticker the caller did not send)."""
+    from portfolio_agent.services import account_service as acct
+    from portfolio_agent.services import ledger_service as led
+    from portfolio_agent.tools.investor_settings_db import SettingsVersionConflict
+
+    @app.exception_handler(acct.VersionConflict)
+    @app.exception_handler(SettingsVersionConflict)
+    async def _stale(request: Request, exc: Exception):
+        return problem_response(412, title="Precondition Failed", detail="This changed since you loaded it. Reload and try again.",
+                                rid=_rid(request), type_="urn:apex:problem:stale-version")
+
+    conflicts = {
+        acct.DuplicateAccount: "An account with that broker and number already exists.",
+        acct.DuplicatePosition: "That account already holds this ticker.",
+        acct.DuplicateInstrument: "Another instrument already uses that ticker.",
+        acct.LedgerManaged: "This account is managed by its transaction ledger; record a trade instead.",
+        led.DuplicateTransaction: "That transaction was already recorded.",
+    }
+    from portfolio_agent.services.investor_service import AcknowledgmentRequired
+    from portfolio_agent.tools.notification_contacts_db import ContactNotFound
+
+    @app.exception_handler(ContactNotFound)
+    async def _contact_missing(request: Request, exc: Exception):
+        return problem_response(404, detail="Not found.", rid=_rid(request))
+
+    conflicts[AcknowledgmentRequired] = "Choosing a profile riskier than your quiz result needs your acknowledgment."
+    for cls, msg in conflicts.items():
+        def _make(m):
+            async def _h(request: Request, exc: Exception):
+                return problem_response(409, title="Conflict", detail=m, rid=_rid(request), type_="urn:apex:problem:conflict")
+            return _h
+        app.add_exception_handler(cls, _make(msg))

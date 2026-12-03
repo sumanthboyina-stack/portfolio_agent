@@ -92,6 +92,7 @@ _MIGRATED_COLUMNS: list[tuple[str, str]] = [
     ("preferred_horizons",     f"TEXT NOT NULL DEFAULT '{_DEFAULT_HORIZONS_JSON}'"),
     ("owner",                  "TEXT"),
     ("limits_source",          "TEXT NOT NULL DEFAULT 'profile'"),
+    ("version",                "INTEGER NOT NULL DEFAULT 1"),      # optimistic-concurrency token (API If-Match / ETag)
 ]
 
 
@@ -131,7 +132,8 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             blackout_end                  TEXT,
             disclaimer_accepted_at        TEXT,
             preferred_horizons            TEXT NOT NULL DEFAULT '{_DEFAULT_HORIZONS_JSON}',
-            limits_source                 TEXT NOT NULL DEFAULT 'profile'
+            limits_source                 TEXT NOT NULL DEFAULT 'profile',
+            version                       INTEGER NOT NULL DEFAULT 1
         )
     """)
 
@@ -254,7 +256,7 @@ def update_user_profile(**fields) -> UserProfile:
     if not fields:
         return get_user_profile()
     values = _normalize_fields(fields)
-    assignments = ", ".join(f"{col} = ?" for col in values)
+    assignments = ", ".join(f"{col} = ?" for col in values) + ", version = version + 1"
     with _db() as conn:
         conn.execute(
             f"UPDATE user_profile SET {assignments} WHERE id = 1",
@@ -300,7 +302,7 @@ def get_user_profile_for(ctx) -> UserProfile:
     return get_user_profile_by_owner(ctx.actor)
 
 
-def update_user_profile_for(ctx, **fields) -> UserProfile:
+def update_user_profile_for(ctx, *, expected_version: int | None = None, **fields) -> UserProfile:
     """Authorized write: only updates the row owned by ctx's verified
     identity (auto-provisioned by get_user_profile_for if this is that
     identity's first write)."""
@@ -308,12 +310,15 @@ def update_user_profile_for(ctx, **fields) -> UserProfile:
     if not fields:
         return get_user_profile_for(ctx)
     values = _normalize_fields(fields)
-    assignments = ", ".join(f"{col} = ?" for col in values)
+    assignments = ", ".join(f"{col} = ?" for col in values) + ", version = version + 1"
     with _db() as conn:
-        conn.execute(
-            f"UPDATE user_profile SET {assignments} WHERE owner = ?",
-            [*values.values(), ctx.actor],
-        )
+        n = conn.execute(
+            f"UPDATE user_profile SET {assignments} WHERE owner = ? AND (? IS NULL OR version = ?)",
+            [*values.values(), ctx.actor, expected_version, expected_version],
+        ).rowcount
+        if n == 0:                                   # the row exists (get_user_profile_for provisioned it), so this is a stale version
+            from portfolio_agent.tools.investor_settings_db import SettingsVersionConflict
+            raise SettingsVersionConflict("the profile changed since you loaded it")
         conn.commit()
         row = conn.execute("SELECT * FROM user_profile WHERE owner = ?", (ctx.actor,)).fetchone()
     return UserProfile.from_db_row(dict(row))

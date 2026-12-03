@@ -32,16 +32,29 @@ def test_every_route_has_a_strict_response_model(app):
             assert m.model_config.get("extra") == "forbid" or m.__name__.startswith("Page"), (r.path, m)
 
 
-def test_read_routes_are_get_only_and_require_a_session(app, client):
+def _concrete(path):
+    for k, v in (("{account_id}", "1"), ("{ticker}", "AAPL"), ("{position_id}", "1"), ("{goal_id}", "1"), ("{contact_id}", "1")):
+        path = path.replace(k, v)
+    return path
+
+
+def test_every_route_requires_a_session(app, client):
+    from tests_api.conftest import csrf_headers
+    h = csrf_headers(client)                     # a valid CSRF pair, so the 401 is about the missing SESSION, not the missing token
     for r in _routes(app):
         if r.path.startswith(PUBLIC_PREFIXES):
             continue
-        assert r.methods == {"GET"}, (r.path, r.methods)
-        concrete = r.path.replace("{account_id}", "1").replace("{ticker}", "AAPL")
-        assert client.get(concrete).status_code == 401, r.path
+        for m in r.methods - {"HEAD", "OPTIONS"}:
+            resp = client.request(m, _concrete(r.path), headers=h, json={} if m != "GET" else None)
+            assert resp.status_code == 401, (m, r.path, resp.status_code)
+
+
+SECRET_RESPONSES = {"/api/v1/notifications/push/setup", "/api/v1/notifications/push/regenerate"}   # the ONLY places the ntfy topic is returned
 
 
 def test_no_response_model_carries_a_raw_account_number_field(app):
     for r in _routes(app):
+        if r.path in SECRET_RESPONSES:
+            continue
         for m in _models(r.response_model) if r.response_model else []:
             assert not {"account_number", "number", "address", "topic"} & set(m.model_fields), (r.path, m)

@@ -54,3 +54,33 @@ Deferred (nothing here is reachable through the API yet):
 - Push-setup (the ntfy topic is a secret) is not on any GET; it arrives as an explicit POST in Phase 4.
 - Profile has no row version yet, so no ETag until Phase 4 adds it with the write endpoints.
 - Still open from the inventory: Streamlit watchlist writes use LOCAL_OWNER; import preview `build_plan` without `context=`.
+
+## Phase 4 - write endpoints and uploads (2026-12-03)
+
+Closed (each with a repro/two-owner test):
+- Row versions: `user_profile.version`, `investment_goals.version` (bumped on every update, `expected_version` on the service writers) and
+  `expected_version` on `archive_account` / `restore_account` / `delete_account_permanently` / `set_account_lot_method`. A stale `If-Match` is 412.
+- Watchlist was keyed by ticker alone, so only ONE owner could watch a ticker (a second owner's add was silently ignored) and the legacy
+  writers always wrote `LOCAL_OWNER`. It is now keyed `(owner, ticker)` (idempotent migration), with `add_tickers_for(ctx)` /
+  `remove_tickers_for(ctx)`; the ctx-less functions are scoped to `LOCAL_OWNER` only. The Streamlit pages still call those until Phase 11.
+- Import preview built its plan without `context=`; the API passes the caller's context to `build_plan` and `commit_plan`.
+- Uploads: 10 MiB cap (413 before parsing; a chunked/lying body is cut off), extension allow-list (csv/xlsx/pdf; legacy .xls refused),
+  magic bytes must agree with the extension, XLSX zip-bomb guard (entries, uncompressed size, ratio, path traversal), 5000-row cap. Bytes stay
+  in memory (nothing is written to disk by us, so there is nothing to clean up or serve back); the client filename is never stored or echoed.
+  JSON bodies are capped at 1 MiB. The holdings draft stores parsed rows as JSON (never the file, never pickled), 30 min, single-use,
+  bound to its owner, newest 5 per owner.
+- Domain conflicts map to 409 and stale versions to 412 with FIXED wording (service messages can carry an account number).
+
+Deliberate exceptions to "PUT/PATCH/DELETE need If-Match" (the record is not versioned and the change is an idempotent per-owner toggle):
+notification contacts (add / remove / opt-out / opt-in), routing cells, notification preferences, watchlist and restricted-list rows. They use
+POST/DELETE without If-Match. The ledger is append-only: entries are POSTs and a mistake is a void. Investor profile / quiz / reserve are
+POST commands over history-style rows (superseded, not updated in place).
+
+Deferred, with the reason:
+- Instrument classification override and synthetic-CIT creation: `instruments` is a SHARED table, so one owner's override changes every
+  owner's classification. Needs a decision (per-owner override table vs admin-only), so it is NOT exposed. Open since Phase 0.
+- Price refresh / repair / backfill triggers: unscoped by nature, they become admin job kinds in Phase 5.
+- `/performance` (live benchmark calls) and ledger summary / closures GETs: Phase 9 with their pages.
+- Profile `disclaimer_accepted_at`, switch-to-ledger / switch-to-snapshot / reconcile / rebuild: ported with the Portfolio page (Phase 9).
+- A per-user upload rate limit; the 10 MiB body cap and the 5-draft cap bound abuse for now.
+- Holdings import of Excel/PDF calls the LLM parser (network); the commit uses the stored parsed rows, so preview and commit cannot differ.

@@ -75,8 +75,11 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             target_date    TEXT,
             status         TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'DONE')),
             created_at     TEXT NOT NULL,
-            updated_at     TEXT NOT NULL
+            updated_at     TEXT NOT NULL,
+            version        INTEGER NOT NULL DEFAULT 1
         )""")
+    from portfolio_agent.tools.db import migrate_columns
+    migrate_columns(conn, "investment_goals", [("version", "INTEGER NOT NULL DEFAULT 1")])
     conn.execute("CREATE INDEX IF NOT EXISTS idx_investment_goals_owner ON investment_goals(owner, status)")
 
 
@@ -261,13 +264,13 @@ def list_all_goal_names() -> list[str]:
 
 
 def update_goal(owner: str, goal_id: int, *, conn: sqlite3.Connection | None = None, **fields) -> int:
-    """Rows changed (0 = no such goal for this owner)."""
+    """Rows changed (0 = no such goal for this owner). Bumps the row version."""
     f = _clean_goal_fields(fields)
     if not f:
         return 0
     with _conn(conn) as c:
         return c.execute(
-            f"UPDATE investment_goals SET {', '.join(f'{k} = ?' for k in f)}, updated_at = ? "
+            f"UPDATE investment_goals SET {', '.join(f'{k} = ?' for k in f)}, updated_at = ?, version = version + 1 "
             "WHERE goal_id = ? AND owner = ?", [*f.values(), _now(), goal_id, _owner(owner)]).rowcount
 
 

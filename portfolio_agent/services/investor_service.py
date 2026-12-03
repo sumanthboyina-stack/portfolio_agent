@@ -257,25 +257,33 @@ def add_goal(ctx: RequestContext, *, goal_type: str, name: str, target_amount: f
         return goal
 
 
-def update_goal(ctx: RequestContext, goal_id: int, **fields) -> dict:
+def _check_goal_version(goal: dict, expected: int | None) -> None:
+    if expected is not None and goal.get("version") != expected:
+        from portfolio_agent.tools.investor_settings_db import SettingsVersionConflict
+        raise SettingsVersionConflict("the goal changed since you loaded it")
+
+
+def update_goal(ctx: RequestContext, goal_id: int, *, expected_version: int | None = None, **fields) -> dict:
     """Another owner's goal id is indistinguishable from a missing one (LookupError)."""
     require_context(ctx)
     with _uow() as c:
         before = pdb.get_goal(ctx.actor, goal_id, conn=c)
         if before is None:
             raise LookupError(f"goal {goal_id} does not exist")
+        _check_goal_version(before, expected_version)
         pdb.update_goal(ctx.actor, goal_id, conn=c, **fields)
         after = pdb.get_goal(ctx.actor, goal_id, conn=c)
         _audit(ctx, c, "update_goal", before=before, after=after)
         return after
 
 
-def remove_goal(ctx: RequestContext, goal_id: int) -> None:
+def remove_goal(ctx: RequestContext, goal_id: int, *, expected_version: int | None = None) -> None:
     require_context(ctx)
     with _uow() as c:
         before = pdb.get_goal(ctx.actor, goal_id, conn=c)
         if before is None:
             raise LookupError(f"goal {goal_id} does not exist")
+        _check_goal_version(before, expected_version)
         pdb.delete_goal(ctx.actor, goal_id, conn=c)
         _audit(ctx, c, "remove_goal", before=before)
 

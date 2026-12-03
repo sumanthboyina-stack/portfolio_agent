@@ -245,19 +245,20 @@ def rename_account(ctx: RequestContext, account_id: int, name: str, *, expected_
 
 
 def archive_account(ctx: RequestContext, account_id: int, *, reason: str | None = None,
-                    conn: sqlite3.Connection | None = None) -> dict:
+                    conn: sqlite3.Connection | None = None, expected_version: int | None = None) -> dict:
     """Take an account out of the active view. Positions, cash and history are all kept."""
-    return _set_status(ctx, account_id, repo.ACCOUNT_ARCHIVED, "archive_account", reason, conn)
+    return _set_status(ctx, account_id, repo.ACCOUNT_ARCHIVED, "archive_account", reason, conn, expected_version)
 
 
 def restore_account(ctx: RequestContext, account_id: int, *, reason: str | None = None,
-                    conn: sqlite3.Connection | None = None) -> dict:
-    return _set_status(ctx, account_id, repo.ACCOUNT_ACTIVE, "restore_account", reason, conn)
+                    conn: sqlite3.Connection | None = None, expected_version: int | None = None) -> dict:
+    return _set_status(ctx, account_id, repo.ACCOUNT_ACTIVE, "restore_account", reason, conn, expected_version)
 
 
-def _set_status(ctx, account_id, status, operation, reason, conn) -> dict:
+def _set_status(ctx, account_id, status, operation, reason, conn, expected_version=None) -> dict:
     with repo.unit_of_work(conn) as c:
         acct = _owned_account(ctx, account_id, c, allow_archived=True)
+        _check_version(acct, expected_version, "account")
         if acct["status"] != status:
             repo.update_account(account_id, status=status, conn=c)
         after = repo.get_account(account_id, conn=c)
@@ -267,7 +268,7 @@ def _set_status(ctx, account_id, status, operation, reason, conn) -> dict:
 
 
 def delete_account_permanently(ctx: RequestContext, account_id: int, *, reason: str | None = None,
-                               conn: sqlite3.Connection | None = None) -> dict:
+                               conn: sqlite3.Connection | None = None, expected_version: int | None = None) -> dict:
     """
     Hard-delete an account with its positions and cash — distinct from
     archiving. Daily price history stays (it is keyed by the external account
@@ -275,6 +276,7 @@ def delete_account_permanently(ctx: RequestContext, account_id: int, *, reason: 
     """
     with repo.unit_of_work(conn) as c:
         acct = _owned_account(ctx, account_id, c, allow_archived=True)
+        _check_version(acct, expected_version, "account")
         positions = repo.list_positions(account_id, conn=c)
         cash = repo.get_account_cash(account_id, conn=c)
         n = repo.delete_account(account_id, conn=c)

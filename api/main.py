@@ -19,8 +19,9 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from api.errors import ErrorBoundaryMiddleware, register_exception_handlers
-from api.routers import dashboard, health, opportunities, portfolio, predictions, profile
+from api.routers import dashboard, health, imports, ledger, opportunities, portfolio, portfolio_writes, predictions, profile, user_writes
 from api.routers.auth import create_auth_router
+from api.security.body_limit import BodyLimitMiddleware
 from api.security.csrf import CsrfMiddleware
 from api.security.headers import SecurityHeadersMiddleware
 from api.security.logging_filter import configure_logging
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None, *, oidc_transport: httpx.BaseTr
             Middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts),
             Middleware(GZipMiddleware, minimum_size=1024),
             Middleware(ErrorBoundaryMiddleware),
+            Middleware(BodyLimitMiddleware),
             Middleware(CsrfMiddleware, allowed_origins=settings.allowed_origins, secret=csrf_secret),
         ],
     )
@@ -78,7 +80,11 @@ def create_app(settings: Settings | None = None, *, oidc_transport: httpx.BaseTr
     app.include_router(create_auth_router(app.state.limiter), prefix=API_PREFIX)
     app.include_router(portfolio.router, prefix=API_PREFIX)
     app.include_router(dashboard.router, prefix=API_PREFIX)
+    app.include_router(portfolio_writes.router, prefix=API_PREFIX)
     app.include_router(predictions.router, prefix=API_PREFIX)
     app.include_router(opportunities.router, prefix=API_PREFIX)
     app.include_router(profile.router, prefix=API_PREFIX)
+    app.include_router(user_writes.router, prefix=API_PREFIX)
+    app.include_router(imports.router, prefix=API_PREFIX)
+    app.include_router(ledger.router, prefix=API_PREFIX)
     return app

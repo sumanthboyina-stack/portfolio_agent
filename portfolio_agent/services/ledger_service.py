@@ -377,7 +377,7 @@ def void_transaction(ctx: RequestContext, txn_id: int, *, reason: str, conn: sql
 # ── account setting ───────────────────────────────────────────────────────────
 
 def set_account_lot_method(ctx: RequestContext, account_id: int, method: str | None, *, reason: str | None = None,
-                           conn: sqlite3.Connection | None = None) -> dict:
+                           conn: sqlite3.Connection | None = None, expected_version: int | None = None) -> dict:
     """The standing tax-lot method for an account's FUTURE sales (None = use the portfolio-wide default). Past sales keep the method stored
     on them. FIFO / LIFO / HIFO only (SPECIFIC is a per-sale choice)."""
     require_context(ctx)
@@ -386,6 +386,9 @@ def set_account_lot_method(ctx: RequestContext, account_id: int, method: str | N
         raise InvalidTransaction(f"lot method: one of {list(sdb.STANDING_LOT_METHODS)} or None, not {method!r}")
     with repo.unit_of_work(conn) as c:
         account = _owned_account(ctx, account_id, c)
+        if expected_version is not None and account.get("version") != expected_version:
+            from portfolio_agent.services.account_service import VersionConflict
+            raise VersionConflict("this account changed since you loaded it")
         before = account.get("lot_method")
         repo.update_account(account_id, lot_method=m, conn=c)
         repo.record_audit_event(actor=ctx.actor, source=ctx.source, request_id=ctx.request_id, operation="set_account_lot_method",

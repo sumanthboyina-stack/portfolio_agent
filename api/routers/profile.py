@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
+
+from api.etag import set_etag
 
 from api.schemas.profile import (
     ContactOut, GridCell, GridRow, InvestorOut, NotificationsResponse, PreferencesOut, ProfileResponse, RecentNotification,
@@ -18,8 +20,9 @@ ctx_dep = make_ctx_dep("api:profile")
 
 
 @router.get("/profile", response_model=ProfileResponse)
-def profile(ctx: RequestContext = Depends(ctx_dep)) -> ProfileResponse:
+def profile(response: Response, ctx: RequestContext = Depends(ctx_dep)) -> ProfileResponse:
     p = get_user_profile_for(ctx)
+    set_etag(response, p.version)
     inv = investor_service.get_investor_state(ctx)
     return ProfileResponse(
         display_name=p.display_name, base_currency=p.base_currency, timezone=p.timezone, max_sector_pct=p.max_sector_pct,
@@ -33,6 +36,16 @@ def profile(ctx: RequestContext = Depends(ctx_dep)) -> ProfileResponse:
 
 @router.get("/notifications", response_model=NotificationsResponse)
 def notifications(recent_limit: int = Query(20, ge=1, le=50), ctx: RequestContext = Depends(ctx_dep)) -> NotificationsResponse:
+    return notifications_view(ctx, recent_limit)
+
+
+def contact_out(c: dict) -> ContactOut:
+    return ContactOut(id=c["id"], kind=c["kind"], channel=c["channel"], title=c["title"], masked=c["masked"], badge=c["badge"],
+                      verified=c["verified"], opted_out=c["opted_out"], can_remove=c["can_remove"],
+                      can_verify_by_code=c["can_verify_by_code"], can_confirm_push=c["can_confirm_push"])
+
+
+def notifications_view(ctx: RequestContext, recent_limit: int = 20) -> NotificationsResponse:
     v = nv.load_user_view(ctx, recent_limit=recent_limit)
     pr = v["preferences"]
     return NotificationsResponse(
