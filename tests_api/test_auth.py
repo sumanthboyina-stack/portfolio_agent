@@ -489,8 +489,9 @@ def test_every_unsafe_method_is_gated(client, method):
 
 def test_get_is_not_gated_and_only_unsubscribe_is_exempt(client):
     assert client.get("/api/v1/health").status_code == 200
-    # the RFC 8058 one-click POST has no cookies/Origin: the middleware lets it through (the route arrives in Phase 7 -> 404 for now)
-    assert client.post("/api/v1/public/unsubscribe").status_code == 404
+    # the RFC 8058 one-click POST has no cookies/Origin: the middleware lets it through (a token-less call is a harmless {ok: false})
+    r = client.post("/api/v1/public/unsubscribe")
+    assert r.status_code == 200 and r.json() == {"ok": False}
     assert client.post("/api/v1/public/unsubscribe/other").status_code == 403
 
 

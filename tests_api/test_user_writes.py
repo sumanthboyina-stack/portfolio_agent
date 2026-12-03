@@ -25,7 +25,7 @@ def test_every_write_route_requires_csrf(app, two):
     from fastapi.routing import APIRoute
     n = 0
     for r in app.routes:
-        if not isinstance(r, APIRoute) or not r.path.startswith(P) or r.methods <= {"GET", "HEAD"} or r.path.startswith(P + "/auth/"):
+        if not isinstance(r, APIRoute) or not r.path.startswith(P) or r.methods <= {"GET", "HEAD"} or r.path.startswith((P + "/auth/", P + "/public/unsubscribe")):  # the one-click POST is the only CSRF-exempt write
             continue
         n += 1
         path = r.path.replace("{ticker}", "AAPL")

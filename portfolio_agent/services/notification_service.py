@@ -536,6 +536,7 @@ def send_test(ctx: RequestContext, channel: str, *, registry: dict | None = None
         owner=ctx.actor, channel=ch.value, category=AlertCategory.SYSTEM.value, subject="APEX test notification", body=body, is_test=True,
         recipients=[senders.Recipient(c["id"], c["address"]) for c in targets],
         unsubscribe_urls={c["id"]: u for c in targets if (u := senders.unsubscribe_url(settings, ctx.actor, c["id"], env))},
+        unsubscribe_post_urls={c["id"]: u for c in targets if (u := senders.unsubscribe_post_url(settings, ctx.actor, c["id"], env))},
         manage_url=full_link(settings, "/Profile"))
     result = registry[ch.value].send(message)                          # network: outside any transaction
     with _uow(ctx.actor) as c:
@@ -566,6 +567,24 @@ def confirm_push_received(ctx: RequestContext, *, now: datetime | None = None) -
 
 
 # ── One-click unsubscribe (no login) ──────────────────────────────────────────
+
+def unsubscribe_token_is_valid(token: str, *, env: dict | None = None) -> bool:
+    """True only for a genuine token whose contact still exists. Performs nothing (a GET must never opt anyone out). One answer for every
+    kind of bad token, so it reveals nothing about why."""
+    settings = sdb.get_notification_settings()
+    env = os.environ if env is None else env
+    key = env.get(settings["unsubscribe_signing_key_env"]) or ""
+    who = senders.verify_unsubscribe_token(token, key) if key else None
+    if who is None:
+        return False
+    owner, contact_id = who
+    try:
+        _prepare(owner)
+        cdb.get_contact(owner, contact_id)
+        return True
+    except Exception:
+        return False
+
 
 def unsubscribe_with_token(token: str, *, env: dict | None = None) -> dict:
     """Opt ONE contact out from the signed link in an email. No login: the signature is the proof. Idempotent, and it says

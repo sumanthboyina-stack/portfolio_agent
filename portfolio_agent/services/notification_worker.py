@@ -53,6 +53,8 @@ def _message_for(row: dict, settings: dict, recipients: list[senders.Recipient],
         recipients=recipients, dedup_key=row["dedup_key"], severity=row["severity"], link_url=row["link_url"],
         unsubscribe_urls=({r.contact_id: u for r in recipients if (u := senders.unsubscribe_url(settings, row["owner"], r.contact_id, env))}
                           if email else {}),
+        unsubscribe_post_urls=({r.contact_id: u for r in recipients if (u := senders.unsubscribe_post_url(settings, row["owner"], r.contact_id, env))}
+                               if email else {}),
         manage_url=ns.full_link(settings, "/Profile") if email else None)
 
 

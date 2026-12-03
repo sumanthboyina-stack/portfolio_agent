@@ -35,7 +35,7 @@ def test_every_write_route_rejects_a_missing_csrf_token(app, two):
     from fastapi.routing import APIRoute
     n = 0
     for r in app.routes:
-        if not isinstance(r, APIRoute) or not r.path.startswith(P) or r.methods <= {"GET", "HEAD"} or r.path.startswith(P + "/auth/"):
+        if not isinstance(r, APIRoute) or not r.path.startswith(P) or r.methods <= {"GET", "HEAD"} or r.path.startswith((P + "/auth/", P + "/public/unsubscribe")):  # the one-click POST is the only CSRF-exempt write
             continue
         n += 1
         path = r.path.replace("{account_id}", str(acct)).replace("{position_id}", "1")

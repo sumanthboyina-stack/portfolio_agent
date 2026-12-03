@@ -63,7 +63,8 @@ class Message:
     dedup_key: str = ""
     severity: int | None = None
     link_url: str | None = None
-    unsubscribe_urls: dict[int, str] = field(default_factory=dict)     # contact_id -> signed one-click unsubscribe URL
+    unsubscribe_urls: dict[int, str] = field(default_factory=dict)     # contact_id -> signed unsubscribe PAGE url (footer link)
+    unsubscribe_post_urls: dict[int, str] = field(default_factory=dict)  # contact_id -> RFC 8058 one-click POST endpoint (List-Unsubscribe header)
     manage_url: str | None = None
     is_test: bool = False
 
@@ -133,6 +134,15 @@ def unsubscribe_url(settings: dict, owner: str, contact_id: int, env: dict | Non
     return f"{base}/Unsubscribe?token={sign_unsubscribe_token(owner, contact_id, key)}"
 
 
+def unsubscribe_post_url(settings: dict, owner: str, contact_id: int, env: dict | None = None) -> str | None:
+    """RFC 8058 one-click endpoint for the same signed token (a mail client POSTs `List-Unsubscribe=One-Click` to it). https only."""
+    page = unsubscribe_url(settings, owner, contact_id, env)
+    if not page or not page.startswith("https://"):
+        return None
+    base, token = page.split("/Unsubscribe?token=", 1)
+    return f"{base}/api/v1/public/unsubscribe?token={token}"
+
+
 # ── Email ─────────────────────────────────────────────────────────────────────
 
 class EmailSender(NotificationSender):
@@ -152,7 +162,11 @@ class EmailSender(NotificationSender):
         msg["Auto-Submitted"] = "auto-generated"
         msg["X-APEX-Category"] = message.category
         unsub = message.unsubscribe_urls.get(recipient.contact_id)
-        if unsub:
+        one_click = message.unsubscribe_post_urls.get(recipient.contact_id)
+        if one_click:                                       # RFC 8058: an https POST endpoint plus the marker header
+            msg["List-Unsubscribe"] = f"<{one_click}>" + (f", <{unsub}>" if unsub else "")
+            msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+        elif unsub:
             msg["List-Unsubscribe"] = f"<{unsub}>"
         footer_lines = ["You are receiving this because of your APEX notification settings."]
         if message.manage_url:
