@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { AuthProvider } from './AuthProvider';
 
+// The guards are under test, not the pages: replace the page modules with a heading each (the pages have their own tests).
+vi.mock('@/pages/dashboard', () => ({ default: () => <h1>Today</h1> }));
+vi.mock('@/pages/database', () => ({ default: () => <h1>Database</h1> }));
+
 function mockMe(role: 'admin' | 'member' | null) {
   vi.stubGlobal(
     'fetch',
@@ -55,7 +59,8 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
     screen.getByRole('button', { name: 'Account menu' }).click();
     expect(await screen.findByRole('menuitem', { name: /Profile/ })).toBeInTheDocument();
-    for (const hidden of ['Database', 'Restricted List', 'Schedule', 'Validation QA']) {
+    expect(screen.getByRole('menuitem', { name: /Restricted List/ })).toBeInTheDocument(); // a personal list: every member
+    for (const hidden of ['Database', 'Schedule', 'Validation QA']) {
       expect(screen.queryByRole('menuitem', { name: new RegExp(hidden) })).toBeNull();
     }
   });

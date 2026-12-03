@@ -19,7 +19,8 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from api.errors import ErrorBoundaryMiddleware, register_exception_handlers
-from api.routers import admin_data, dashboard, health, imports, ledger, opportunities, portfolio, portfolio_writes, predictions, profile, user_writes
+from api.routers import admin_data, admin_ops, chat_context, dashboard, health, imports, ledger, opportunities, portfolio, portfolio_trend, portfolio_writes, predictions, profile, profile_page, user_writes
+from api.routers import dashboard_page, predictions_page, validation_page
 from api.routers.admin_jobs import create_admin_jobs_router
 from api.routers.auth import create_auth_router
 from api.routers.chat import create_chat_router
@@ -84,14 +85,20 @@ def create_app(settings: Settings | None = None, *, oidc_transport: httpx.BaseTr
     app.include_router(portfolio.router, prefix=API_PREFIX)
     app.include_router(dashboard.router, prefix=API_PREFIX)
     app.include_router(portfolio_writes.router, prefix=API_PREFIX)
+    app.include_router(portfolio_trend.router, prefix=API_PREFIX)
     app.include_router(predictions.router, prefix=API_PREFIX)
     app.include_router(opportunities.router, prefix=API_PREFIX)
     app.include_router(profile.router, prefix=API_PREFIX)
     app.include_router(user_writes.router, prefix=API_PREFIX)
+    app.include_router(profile_page.router, prefix=API_PREFIX)
     app.include_router(imports.router, prefix=API_PREFIX)
     app.include_router(ledger.router, prefix=API_PREFIX)
     app.include_router(create_admin_jobs_router(app.state.limiter), prefix=API_PREFIX)
     app.include_router(admin_data.router, prefix=API_PREFIX)
+    app.include_router(admin_ops.router, prefix=API_PREFIX)
+    for _r in (dashboard_page.router, predictions_page.router, validation_page.router):
+        app.include_router(_r, prefix=API_PREFIX)
     app.include_router(create_chat_router(app.state.limiter), prefix=API_PREFIX)
+    app.include_router(chat_context.router, prefix=API_PREFIX)
     app.include_router(create_public_router(app.state.limiter), prefix=API_PREFIX)
     return app

@@ -1,6 +1,447 @@
-import { PageHeader } from '@/components/ui';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '@/api/client';
+import type { components } from '@/api/schema';
+import { Alert, Card, ErrorNotice, PageHeader, Spinner } from '@/components/ui';
+import { num } from '@/lib/format';
+import './opportunities.css';
 
-/** Phase 9 stub: replaced by the real port. Default export is the route component; sub-routes (if any) are handled inside this folder. */
+type Opps = components['schemas']['OpportunitiesResponse'];
+type Opp = components['schemas']['OpportunityOut'];
+type Ctx = components['schemas']['OppContextResponse'];
+type CtxItem = components['schemas']['OppContextItem'];
+type Screen = components['schemas']['ScreenerResponse'];
+type Added = components['schemas']['WatchlistAddResult'];
+
+const WATCHLIST_CAP = 70;
+const DISCOVERED_CAP = 20;
+// Colours are the Streamlit tokens: SUCCESS / WARNING / NEUTRAL (+ their light fills).
+const CALL_STYLE: Record<string, { color: string; bg: string }> = {
+  BUY: { color: '#059669', bg: '#F0FDF4' },
+  WATCH: { color: '#D97706', bg: '#FFFBEB' },
+};
+const NEUTRAL_CALL = { color: '#6B7280', bg: '#F9FAFB' };
+
+const TIER_DEFS: Record<string, string> = {
+  extended: 'extended tier — S&P 1500 constituent (500+400+600). Standard screener thresholds.',
+  broad:
+    'broad tier — Nasdaq/NYSE listed, outside the S&P 1500. Stricter thresholds (fewer false positives on noisier names).',
+};
+const SIGNAL_DEFS: Record<string, Record<string, string>> = {
+  extended: {
+    vol_spike: "Volume spike (+2 pts): today's volume ÷ 20-day avg volume. Fires at ≥2.5x — unusual trading interest.",
+    momentum: 'Momentum (+1 pt): price ÷ 200-day SMA. Fires at ≥1.08 (8%+ above its long-term trend).',
+    gap: "Overnight gap (+2 pts): |today's close vs prior close| ÷ prior close. Fires at ≥3% — a material single-day move.",
+    near_52w_high: 'Near 52-week high (+1 pt): price ÷ 52-week high. Fires at ≥98% — breakout proximity.',
+  },
+  broad: {
+    vol_spike:
+      "Volume spike (+2 pts): today's volume ÷ 20-day avg volume. Fires at ≥3.0x (higher bar than extended — noisier universe).",
+    momentum: 'Momentum (+1 pt): price ÷ 200-day SMA. Fires at ≥1.15 (15%+ above trend, higher bar than extended).',
+    gap: "Overnight gap (+2 pts): |today's close vs prior close| ÷ prior close. Fires at ≥5% (higher bar than extended).",
+    near_52w_high: 'Near 52-week high (+1 pt): price ÷ 52-week high. Fires at ≥99% (tighter than extended).',
+  },
+};
+const SCORE_TIP =
+  "Score: sum of points from today's tripped conditions (0-6).\nHigher = more conditions fired at once.\nHover a signal below for what it means.";
+
+/** score_color(score / 10) of web/styles.py: >=7 green, >=5 amber, else red. */
+export function opportunityScoreColor(score: number | null | undefined): string {
+  if (score === null || score === undefined) return '#6B7280';
+  const v = score / 10;
+  return v >= 7 ? '#059669' : v >= 5 ? '#D97706' : '#DC2626';
+}
+
+function signed(v: number): string {
+  return `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+}
+
+function Fit({ c, ticker }: { c: CtxItem | undefined; ticker: string }) {
+  const parts: React.ReactNode[] = [];
+  if (c?.correlation !== null && c?.correlation !== undefined) {
+    parts.push(
+      <span key="c" title="Weighted-average correlation of daily returns vs. your current holdings.">
+        corr {c.correlation.toFixed(2)}
+      </span>,
+    );
+  }
+  if (c?.top_sector && c.top_sector_before_pct != null && c.top_sector_after_pct != null) {
+    parts.push(
+      <span
+        key="s"
+        title={`Your most concentrated sector today, and its share after adding a ~2% position in ${ticker}.`}
+      >
+        {c.top_sector} {c.top_sector_before_pct.toFixed(2)}%→{c.top_sector_after_pct.toFixed(2)}%
+      </span>,
+    );
+  }
+  if (c?.beta_vs_spy !== null && c?.beta_vs_spy !== undefined) {
+    parts.push(
+      <span key="b" title="Beta vs. SPY over the trailing 6 months.">
+        β {c.beta_vs_spy.toFixed(2)}
+      </span>,
+    );
+  }
+  if (parts.length === 0) return <span style={{ color: '#94A3B8' }}>portfolio-fit unavailable</span>;
+  return <>{parts.flatMap((p, i) => (i === 0 ? [p] : [' · ', p]))}</>;
+}
+
+function History({ c }: { c: CtxItem | undefined }) {
+  if (!c || c.times_identified <= 0) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const first = c.first_identified_date;
+  const parts: React.ReactNode[] = [
+    <span
+      key="n"
+      title="Distinct days in the trailing 30 this ticker qualified as a BUY/WATCH opportunity (including today)."
+    >
+      {c.times_identified}x in 30d
+    </span>,
+  ];
+  if (
+    first &&
+    first !== today &&
+    c.score_change != null &&
+    c.first_composite_score != null &&
+    c.current_composite_score != null
+  ) {
+    parts.push(
+      <span
+        key="sc"
+        className={c.score_change >= 0 ? 'pos' : 'neg'}
+        title={`APEX composite score (${c.first_composite_score.toFixed(2)} on ${first} → ${c.current_composite_score.toFixed(2)} today).`}
+      >
+        score {signed(c.score_change)}
+      </span>,
+    );
+  }
+  return <div className="oe-hist">{parts.flatMap((p, i) => (i === 0 ? [p] : [' · ', p]))}</div>;
+}
+
+function useWatchlistAdd() {
+  const qc = useQueryClient();
+  const [added, setAdded] = useState<string | null>(null);
+  const m = useMutation({
+    mutationFn: (t: string) => api.post<Added>('/watchlist', { tickers: [t] }),
+    onSuccess: (_d, t) => {
+      setAdded(t);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['opportunities', 'context'] }),
+        qc.invalidateQueries({ queryKey: ['screener'] }),
+      ]);
+    },
+  });
+  return { add: m.mutate, pending: m.isPending, error: m.error, added };
+}
+
+function WatchlistButton({
+  ticker,
+  onList,
+  full,
+  wl,
+}: {
+  ticker: string;
+  onList: boolean;
+  full: boolean;
+  wl: ReturnType<typeof useWatchlistAdd>;
+}) {
+  if (onList || full) {
+    return (
+      <button className="btn small" disabled>
+        {onList ? 'On list' : 'Full'}
+      </button>
+    );
+  }
+  return (
+    <button
+      className="btn small"
+      aria-label={`Add ${ticker} to watchlist`}
+      disabled={wl.pending}
+      onClick={() => wl.add(ticker)}
+    >
+      + Watchlist
+    </button>
+  );
+}
+
+function TopOpportunities({ wl, watch }: { wl: ReturnType<typeof useWatchlistAdd>; watch: Set<string> }) {
+  const opps = useQuery({
+    queryKey: ['opportunities', 'top'],
+    queryFn: () => api.get<Opps>('/opportunities', { query: { top_n: 10 } }),
+  });
+  const ctx = useQuery({
+    queryKey: ['opportunities', 'context'],
+    queryFn: () => api.get<Ctx>('/opportunities/context'),
+  });
+  const byTicker = new Map((ctx.data?.items ?? []).map((i) => [i.ticker, i]));
+  const atCap = watch.size >= WATCHLIST_CAP;
+
+  if (opps.isLoading) return <Spinner />;
+  if (opps.isError) return <ErrorNotice error={opps.error} />;
+  const items = opps.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <Alert kind="info">
+        No opportunities scored yet today — the morning batch generates APEX predictions for trending/screener
+        candidates once per trading day. Check back after the morning run, or see what&apos;s been flagged but not yet
+        analyzed below.
+      </Alert>
+    );
+  }
+  return (
+    <Card className="oe-section">
+      <div className="oe-head">
+        <h2 className="card-title">Today&apos;s Top Opportunities</h2>
+        <span className="oe-badge" style={{ color: '#2563EB', background: '#EFF6FF' }}>{`${items.length} ranked`}</span>
+      </div>
+      {atCap && <Alert kind="warning">Watchlist is at capacity (70) — remove tickers before promoting more.</Alert>}
+      {wl.added && <Alert kind="success">Added {wl.added} to watchlist.</Alert>}
+      <ErrorNotice error={wl.error} />
+      {items.map((o: Opp) => {
+        const style = (o.call && CALL_STYLE[o.call]) || NEUTRAL_CALL;
+        const c = byTicker.get(o.ticker);
+        return (
+          <div className="oe-row" key={o.ticker}>
+            <div className="oe-card">
+              <div className="oe-line">
+                <div className="oe-rank">#{o.rank}</div>
+                <div className="oe-ticker">{o.ticker}</div>
+                <span className="oe-call" style={{ color: style.color, background: style.bg }}>
+                  {o.call ?? '—'}
+                </span>
+                <div
+                  className="oe-score"
+                  style={{ color: opportunityScoreColor(o.opportunity_score) }}
+                  title="0-100 blend of APEX's fundamentals+research+macro+news synthesis (dominant factor), quant-screener conviction, and portfolio fit (correlation + sector diversification)."
+                >
+                  score {o.opportunity_score ?? '—'}
+                </div>
+                {o.already_held && (
+                  <span className="muted">held{o.weight_pct != null ? ` · ${o.weight_pct.toFixed(2)}%` : ''}</span>
+                )}
+                <div className="oe-fit">
+                  <Fit c={c} ticker={o.ticker} />
+                </div>
+              </div>
+              <p className="oe-why">{o.why ?? '—'}</p>
+              <History c={c} />
+              {o.note && <div className="oe-note">{o.note}</div>}
+            </div>
+            <div className="oe-actions">
+              <Link
+                className="btn small"
+                to={`/predictions?ticker=${encodeURIComponent(o.ticker)}`}
+                title="Prediction, reasoning and the DCF valuation behind it"
+              >
+                Details
+              </Link>
+              <WatchlistButton ticker={o.ticker} onList={watch.has(o.ticker)} full={atCap} wl={wl} />
+            </div>
+          </div>
+        );
+      })}
+      {(opps.data?.withheld?.length ?? 0) > 0 && (
+        <p className="muted" style={{ fontSize: '0.8rem' }}>
+          Withheld by your own compliance rules:{' '}
+          {opps.data?.withheld
+            ?.map((w) => `${w.ticker} (${w.status.toLowerCase()}${w.reason ? ` — ${w.reason}` : ''})`)
+            .join(', ')}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function SignalChip({ token, tier }: { token: string; tier: string }) {
+  const key = token.split(':', 1)[0] ?? token;
+  const tip = (SIGNAL_DEFS[tier] ?? SIGNAL_DEFS['extended'])?.[key] ?? token;
+  return (
+    <span className="oe-signal" title={tip}>
+      {token}
+    </span>
+  );
+}
+
+function Screener({
+  wl,
+  watch,
+  shown,
+}: {
+  wl: ReturnType<typeof useWatchlistAdd>;
+  watch: Set<string>;
+  shown: Set<string>;
+}) {
+  const sig = useInfiniteQuery({
+    queryKey: ['screener', 2],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.get<Screen>('/screener', { query: { min_score: 2, limit: 200, cursor: pageParam } }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  const sigItems = sig.data?.pages.flatMap((p) => p.items) ?? [];
+  const [tier, setTier] = useState('All');
+  const atCap = watch.size >= WATCHLIST_CAP;
+  const first = sig.data?.pages[0];
+
+  let body: React.ReactNode;
+  if (sig.isLoading) body = <Spinner />;
+  else if (sig.isError) body = <ErrorNotice error={sig.error} />;
+  else if (first && !first.has_universe) {
+    body = (
+      <p className="muted">
+        No universe data cached yet — run <code>scripts/refresh_universe.py</code> to build the extended/broad ticker
+        universe, then a morning pipeline run to generate signals.
+      </p>
+    );
+  } else if (first && !first.signal_date) {
+    body = (
+      <p className="muted">
+        Universe is cached but no screener signals yet — the morning pipeline runs the screener once per day.
+      </p>
+    );
+  } else {
+    // Excludes anything already shown in the ranked picks (already APEX-vetted) and anything already on the watchlist.
+    const all = sigItems
+      .filter((s) => !shown.has(s.ticker) && !watch.has(s.ticker) && !s.on_my_watchlist)
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const filtered = all.filter((s) => tier === 'All' || (s.tier ?? '').toLowerCase() === tier.toLowerCase());
+    const discovered = filtered.slice(0, DISCOVERED_CAP);
+    body = (
+      <>
+        <p className="muted">
+          {all.length} candidate(s) today · signals as of {first?.signal_date}
+        </p>
+        <div className="oe-filters">
+          <label>
+            Tier
+            <select
+              value={tier}
+              onChange={(e) => setTier(e.target.value)}
+              title="Extended = S&P 1500 (standard thresholds). Broad = outside S&P 1500 (stricter thresholds, noisier universe)."
+            >
+              <option>All</option>
+              <option>Extended</option>
+              <option>Broad</option>
+            </select>
+          </label>
+        </div>
+        <p className="muted">
+          Showing {discovered.length} of {filtered.length} matching filters.
+        </p>
+        {discovered.length === 0 ? (
+          <Alert kind="success">
+            No candidates match these filters — either nothing tripped a signal, or everything flagged is already shown
+            above or on your watchlist.
+          </Alert>
+        ) : (
+          discovered.map((s) => {
+            const tk = s.tier ?? '?';
+            const tierKey = tk in SIGNAL_DEFS ? tk : 'extended';
+            const score = s.score ?? 0;
+            const color = score >= 4 ? '#059669' : score >= 2 ? '#D97706' : '#6B7280';
+            return (
+              <div className="oe-row" key={s.ticker}>
+                <div className="oe-card">
+                  <div className="oe-line">
+                    <div
+                      className="oe-ticker"
+                      title="Flagged by today's quant screener, not yet given a full APEX analysis."
+                    >
+                      {s.ticker}
+                    </div>
+                    <span
+                      className="oe-call"
+                      style={{ color: '#2563EB', background: '#EFF6FF' }}
+                      title={TIER_DEFS[tk] ?? ''}
+                    >
+                      {tk}
+                    </span>
+                    <div
+                      className="oe-score"
+                      style={{ color }}
+                      title={`Signals fired today, summed (higher = more conditions tripped at once). ${SCORE_TIP}`}
+                    >
+                      score {num(s.score, 2)}
+                    </div>
+                    <div className="oe-signals">
+                      {(s.signals ?? []).length === 0
+                        ? '—'
+                        : (s.signals ?? []).flatMap((t, i) =>
+                            i === 0
+                              ? [<SignalChip key={t + i} token={t} tier={tierKey} />]
+                              : [' · ', <SignalChip key={t + i} token={t} tier={tierKey} />],
+                          )}
+                    </div>
+                  </div>
+                </div>
+                <div className="oe-actions">
+                  <WatchlistButton ticker={s.ticker} onList={false} full={atCap} wl={wl} />
+                </div>
+              </div>
+            );
+          })
+        )}
+        {sig.hasNextPage && (
+          <button className="btn small" disabled={sig.isFetchingNextPage} onClick={() => void sig.fetchNextPage()}>
+            Load more signals
+          </button>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <Card className="oe-section">
+      <div className="oe-head">
+        <h2 className="card-title">Also Flagged Today — Not Yet Analyzed</h2>
+        <span className="oe-badge" style={{ color: '#6B7280', background: '#F9FAFB' }}>
+          raw quant screener feed
+        </span>
+      </div>
+      <p className="muted" style={{ fontSize: '0.82rem' }}>
+        Tickers flagged by the daily quant screener (momentum vs 200d SMA, volume spike, overnight gap,
+        near-52-week-high) that have not (yet) received a full APEX analysis above. Ranked by score.
+      </p>
+      {body}
+    </Card>
+  );
+}
+
 export default function Page() {
-  return <PageHeader title="Opportunity Engine" subtitle="This page is ported in Phase 9." />;
+  const ctx = useQuery({
+    queryKey: ['opportunities', 'context'],
+    queryFn: () => api.get<Ctx>('/opportunities/context'),
+  });
+  const opps = useQuery({
+    queryKey: ['opportunities', 'top'],
+    queryFn: () => api.get<Opps>('/opportunities', { query: { top_n: 10 } }),
+  });
+  const wl = useWatchlistAdd();
+  const watch = new Set(ctx.data?.watchlist ?? []);
+  const shown = new Set((opps.data?.items ?? []).map((o) => o.ticker));
+  return (
+    <>
+      <PageHeader
+        title="Opportunity Engine"
+        subtitle="Today's best new opportunities for your portfolio — ranked, scored, and evaluated against your current holdings"
+      />
+      <Link className="oe-link" to="/predictions">
+        Predictions for your holdings and watchlist
+      </Link>
+      <p className="oe-intro">
+        Candidates that received a full APEX analysis today (fundamentals, research, macro, news) as either a
+        news-trending name or a top quant-screener pick — not simply &quot;what&apos;s moving,&quot; but what the panel
+        would actually call a BUY or WATCH, weighed against what it would do to your portfolio&apos;s concentration and
+        correlation.
+      </p>
+      <p className="oe-intro small">
+        <strong>Two views below, decreasing filtering:</strong> &quot;Today&apos;s Top Opportunities&quot; is the top
+        10, ranked and scored against your actual holdings. &quot;Also Flagged Today&quot; is one step earlier — raw
+        quant-screener signals that haven&apos;t gotten a full APEX call yet at all.
+      </p>
+      <TopOpportunities wl={wl} watch={watch} />
+      <Screener wl={wl} watch={watch} shown={shown} />
+    </>
+  );
 }

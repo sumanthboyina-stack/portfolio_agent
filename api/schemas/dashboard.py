@@ -123,7 +123,7 @@ class HealthProfile(ApiModel):
     reserve_source: str | None = Field(None, max_length=40)
 
 
-class HealthResponse(ApiModel):
+class HealthCardResponse(ApiModel):
     as_of: str = Field(max_length=20)
     profile: HealthProfile | None = None
     health_version: str | None = Field(None, max_length=20)

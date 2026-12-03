@@ -1,0 +1,212 @@
+.pf-sections {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.pf-toolbar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.pf-toolbar .field {
+  margin-bottom: 0;
+}
+.pf-hint {
+  font-size: 0.78rem;
+}
+.pf-flash {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pf-flash .alert {
+  flex: 1;
+}
+.pf-dialog {
+  max-height: 90vh;
+  overflow: auto;
+}
+.pf-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+}
+.pf-chip.good {
+  background: var(--success-light);
+  color: var(--success);
+}
+.pf-chip.bad {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+.pf-chip.warn {
+  background: var(--warning-light);
+  color: var(--warning);
+}
+.pf-line {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+.pf-line.faint {
+  color: #94a3b8;
+}
+.pf-warn {
+  color: var(--warning);
+}
+.pf-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  font-size: 0.82rem;
+  color: #64748b;
+  margin-top: 8px;
+}
+.pf-totals b {
+  color: #0f172a;
+}
+.pf-acct {
+  display: grid;
+  grid-template-columns: 3.4fr 3fr 2.6fr;
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 800px) {
+  .pf-acct {
+    grid-template-columns: 1fr;
+  }
+}
+.pf-acct-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.pf-acct-name small {
+  font-weight: 500;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+.pf-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.pf-alloc {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 16px;
+  align-items: center;
+}
+@media (max-width: 800px) {
+  .pf-alloc {
+    grid-template-columns: 1fr;
+  }
+}
+.pf-radio {
+  display: inline-flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+.pf-seg {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pf-seg button[aria-pressed='true'] {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.pf-steps {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  margin-bottom: 10px;
+}
+.pf-steps .on {
+  color: var(--primary);
+  font-weight: 700;
+}
+.pf-steps .done {
+  color: var(--success);
+}
+.pf-steps .todo {
+  color: #9ca3af;
+}
+.pf-onboard {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 28px;
+  text-align: center;
+}
+.pf-onboard h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+.pf-health-row {
+  border-left: 4px solid var(--neutral);
+  padding: 6px 0 6px 12px;
+  margin: 4px 0;
+}
+.pf-health-row.ACTION {
+  border-color: var(--danger);
+}
+.pf-health-row.WATCH {
+  border-color: var(--warning);
+}
+.pf-health-row.GOOD {
+  border-color: var(--success);
+}
+.pf-tickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+.pf-tile {
+  text-align: center;
+  position: relative;
+}
+.pf-tile strong {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.pf-dot {
+  cursor: help;
+}
+.pf-struck {
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+.pf-actrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.72rem 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.pf-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.82rem;
+}
+.pf-select {
+  font: inherit;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}

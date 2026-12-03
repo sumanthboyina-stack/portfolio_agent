@@ -1,0 +1,175 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '@/auth/AuthProvider';
+import Page, { opportunityScoreColor } from './index';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const OPP = {
+  rank: 1,
+  ticker: 'NVDA',
+  call: 'BUY',
+  opportunity_score: 72,
+  recommendation: 'BUY',
+  composite_score: 7.1,
+  already_held: false,
+  weight_pct: null,
+  compliance_status: 'CLEARED',
+  actionable: true,
+  note: null,
+  why: 'Strong <b>fundamentals</b>',
+};
+const CTX_ITEM = {
+  ticker: 'NVDA',
+  correlation: 0.456,
+  top_sector: 'Technology',
+  top_sector_before_pct: 30.1,
+  top_sector_after_pct: 31.2,
+  beta_vs_spy: 1.234,
+  times_identified: 3,
+  first_identified_date: '2026-11-01',
+  first_composite_score: 6.0,
+  current_composite_score: 7.1,
+  score_change: 1.1,
+};
+const SIG = {
+  ticker: 'AMD',
+  tier: 'extended',
+  score: 4,
+  signals: ['vol_spike:3.1x', 'gap:4%'],
+  on_my_watchlist: false,
+};
+
+function setup(
+  o: { opps?: unknown; ctx?: unknown; screener?: unknown; oppStatus?: number; onWrite?: () => Response } = {},
+) {
+  document.cookie = '__Host-csrf=tok; path=/; secure';
+  const calls: { url: string; init?: RequestInit | undefined }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith('/auth/me')) return json({ email_masked: 'a', role: 'member', display_name: 'A' });
+      if ((init?.method ?? 'GET') !== 'GET') return o.onWrite?.() ?? json({ added: ['NVDA'], warning: null, total: 1 });
+      if (url.startsWith('/api/v1/opportunities/context')) return json(o.ctx ?? { items: [CTX_ITEM], watchlist: [] });
+      if (url.startsWith('/api/v1/opportunities'))
+        return o.oppStatus
+          ? json({ title: 'x', status: o.oppStatus }, o.oppStatus)
+          : json(o.opps ?? { as_of: '2026-12-02', items: [OPP], withheld: [] });
+      if (url.startsWith('/api/v1/screener'))
+        return json(
+          o.screener ?? { signal_date: '2026-12-02', has_universe: true, items: [SIG], next_cursor: null, total: 1 },
+        );
+      return json({}, 404);
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <AuthProvider>
+          <Page />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return calls;
+}
+
+describe('Opportunity Engine', () => {
+  it('shows loading, then ranked picks with fit, history and plain-text why', async () => {
+    setup();
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+    expect(await screen.findByText('1 ranked')).toBeInTheDocument();
+    expect(screen.getByText('#1')).toBeInTheDocument();
+    expect(screen.getByText('score 72')).toBeInTheDocument();
+    expect(screen.getByText('corr 0.46')).toBeInTheDocument();
+    expect(screen.getByText('Technology 30.10%→31.20%')).toBeInTheDocument();
+    expect(screen.getByText('β 1.23')).toBeInTheDocument();
+    expect(screen.getByText('3x in 30d')).toBeInTheDocument();
+    expect(screen.getByText('score +1.10')).toBeInTheDocument();
+    // model text is shown as text, never parsed as HTML
+    expect(screen.getByText('Strong <b>fundamentals</b>')).toBeInTheDocument();
+  });
+
+  it('shows the empty state when nothing is scored', async () => {
+    setup({ opps: { as_of: null, items: [], withheld: [] } });
+    expect(await screen.findByText(/No opportunities scored yet today/)).toBeInTheDocument();
+  });
+
+  it('shows an error state', async () => {
+    setup({ oppStatus: 500 });
+    expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+  });
+
+  it('keeps unknown fit / score as an em dash, never 0', async () => {
+    setup({
+      opps: { as_of: null, items: [{ ...OPP, opportunity_score: null, call: null }], withheld: [] },
+      ctx: { items: [], watchlist: [] },
+    });
+    expect(await screen.findByText('portfolio-fit unavailable')).toBeInTheDocument();
+    expect(screen.getByText('score —')).toBeInTheDocument();
+  });
+
+  it('adds to the watchlist with the CSRF header', async () => {
+    const calls = setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add NVDA to watchlist' }));
+    expect(await screen.findByText('Added NVDA to watchlist.')).toBeInTheDocument();
+    const post = calls.find((c) => c.init?.method === 'POST')!;
+    expect(post.url).toBe('/api/v1/watchlist');
+    expect((post.init?.headers as Record<string, string>)['X-CSRF-Token']).toBe('tok');
+    expect(JSON.parse(String(post.init?.body))).toEqual({ tickers: ['NVDA'] });
+  });
+
+  it('disables the button for a ticker already on the list and at the cap', async () => {
+    const full = Array.from({ length: 70 }, (_, i) => `T${i}`);
+    setup({ ctx: { items: [CTX_ITEM], watchlist: full } });
+    expect(await screen.findByText(/Watchlist is at capacity \(70\)/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Full' })[0]).toBeDisabled();
+  });
+
+  it('shows a 412/409 as "changed since you loaded it"', async () => {
+    setup({ onWrite: () => json({ title: 'Conflict', status: 409 }, 409) });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add NVDA to watchlist' }));
+    expect(await screen.findByText('This changed since you loaded it — reload')).toBeInTheDocument();
+  });
+
+  it('lists screener signals with definitions, filtered by tier', async () => {
+    setup({
+      screener: {
+        signal_date: '2026-12-02',
+        has_universe: true,
+        next_cursor: null,
+        total: 2,
+        items: [SIG, { ticker: 'XYZ', tier: 'broad', score: 2, signals: ['momentum:1.2'], on_my_watchlist: false }],
+      },
+    });
+    const user = userEvent.setup();
+    expect(await screen.findByText('AMD')).toBeInTheDocument();
+    expect(screen.getByText('score 4.00')).toBeInTheDocument();
+    expect(screen.getByText('vol_spike:3.1x')).toHaveAttribute('title', expect.stringContaining('Fires at ≥2.5x'));
+    await user.selectOptions(screen.getByLabelText('Tier'), 'Broad');
+    expect(screen.queryByText('AMD')).toBeNull();
+    expect(screen.getByText('XYZ')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 1 matching filters.')).toBeInTheDocument();
+  });
+
+  it('explains a missing universe', async () => {
+    setup({ screener: { signal_date: null, has_universe: false, items: [], next_cursor: null, total: 0 } });
+    expect(await screen.findByText(/No universe data cached yet/)).toBeInTheDocument();
+  });
+
+  it('colours the score like the Streamlit page', () => {
+    expect(opportunityScoreColor(80)).toBe('#059669');
+    expect(opportunityScoreColor(55)).toBe('#D97706');
+    expect(opportunityScoreColor(20)).toBe('#DC2626');
+    expect(opportunityScoreColor(null)).toBe('#6B7280');
+  });
+});

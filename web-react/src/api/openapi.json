@@ -17,7 +17,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api__schemas__health__HealthResponse"
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
               }
             }
@@ -929,7 +929,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/api__schemas__dashboard__HealthResponse"
+                  "$ref": "#/components/schemas/HealthCardResponse"
                 }
               }
             }
@@ -1261,6 +1261,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HoldingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/trend": {
+      "get": {
+        "tags": ["portfolio"],
+        "summary": "Trend",
+        "operationId": "trend_api_v1_portfolio_trend_get",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^(all|[0-9]{1,12})$",
+              "default": "all",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["1M", "3M", "6M", "1Y", "All"],
+              "type": "string",
+              "default": "3M",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "security_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["all", "stocks", "funds"],
+              "type": "string",
+              "default": "all",
+              "title": "Security Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendResponse"
                 }
               }
             }
@@ -2630,6 +2695,160 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investor/options": {
+      "get": {
+        "tags": ["profile-page"],
+        "summary": "Investor Options",
+        "operationId": "investor_options_api_v1_investor_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestorOptionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investor/allocation": {
+      "put": {
+        "tags": ["profile-page"],
+        "summary": "Allocation Set",
+        "description": "Replaces the owner's own target allocation (validated by the service). Unversioned per-owner state, like the other investor writes.",
+        "operationId": "allocation_set_api_v1_investor_allocation_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocationSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["profile-page"],
+        "summary": "Allocation Clear",
+        "operationId": "allocation_clear_api_v1_investor_allocation_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/disclaimer": {
+      "post": {
+        "tags": ["profile-page"],
+        "summary": "Disclaimer Set",
+        "description": "Stamp on first acceptance, keep the original stamp while it stays accepted, clear it when withdrawn (as the Streamlit form did).",
+        "operationId": "disclaimer_set_api_v1_profile_disclaimer_post",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisclaimerSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/context": {
+      "get": {
+        "tags": ["profile-page"],
+        "summary": "Opportunities Context",
+        "operationId": "opportunities_context_api_v1_opportunities_context_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OppContextResponse"
                 }
               }
             }
@@ -4483,6 +4702,874 @@
         }
       }
     },
+    "/api/v1/admin/schedule/overview": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Schedule Overview",
+        "operationId": "schedule_overview_api_v1_admin_schedule_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/schedule/runs": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Schedule Runs",
+        "operationId": "schedule_runs_api_v1_admin_schedule_runs_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 40,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineRunOut"
+                  },
+                  "title": "Response Schedule Runs Api V1 Admin Schedule Runs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/database/dates": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Database Dates",
+        "operationId": "database_dates_api_v1_admin_database_dates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbDates"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/meta": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Meta",
+        "operationId": "qa_meta_api_v1_admin_validation_qa_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QaMeta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/trends": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Trends",
+        "operationId": "qa_trends_api_v1_admin_validation_qa_trends_get",
+        "parameters": [
+          {
+            "name": "segment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All", "Portfolio", "Watchlist", "New Opportunities"],
+              "type": "string",
+              "default": "All",
+              "title": "Segment"
+            }
+          },
+          {
+            "name": "roles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["champion", "legacy"],
+              "type": "string",
+              "default": "champion",
+              "title": "Roles"
+            }
+          },
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "Lookback in days",
+              "default": 90,
+              "title": "Lookback Days"
+            },
+            "description": "Lookback in days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/calibration": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Calibration",
+        "operationId": "qa_calibration_api_v1_admin_validation_qa_calibration_get",
+        "parameters": [
+          {
+            "name": "tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All models", "Higher reasoning", "Lower reasoning"],
+              "type": "string",
+              "default": "All models",
+              "title": "Tier"
+            }
+          },
+          {
+            "name": "roles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["champion", "legacy"],
+              "type": "string",
+              "default": "champion",
+              "title": "Roles"
+            }
+          },
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "Lookback in days",
+              "default": 90,
+              "title": "Lookback Days"
+            },
+            "description": "Lookback in days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/postmortems": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Postmortems",
+        "operationId": "qa_postmortems_api_v1_admin_validation_qa_postmortems_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostmortemsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/versions": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Versions",
+        "operationId": "qa_versions_api_v1_admin_validation_qa_versions_get",
+        "parameters": [
+          {
+            "name": "tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All models", "Higher reasoning", "Lower reasoning"],
+              "type": "string",
+              "default": "All models",
+              "title": "Tier"
+            }
+          },
+          {
+            "name": "roles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["champion", "legacy"],
+              "type": "string",
+              "default": "champion",
+              "title": "Roles"
+            }
+          },
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "Lookback in days",
+              "default": 90,
+              "title": "Lookback Days"
+            },
+            "description": "Lookback in days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionRow"
+                  },
+                  "title": "Response Qa Versions Api V1 Admin Validation Qa Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/roles": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Roles",
+        "operationId": "qa_roles_api_v1_admin_validation_qa_roles_get",
+        "parameters": [
+          {
+            "name": "tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All models", "Higher reasoning", "Lower reasoning"],
+              "type": "string",
+              "default": "All models",
+              "title": "Tier"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All", "Portfolio", "Watchlist", "New Opportunities"],
+              "type": "string",
+              "default": "All",
+              "title": "Segment"
+            }
+          },
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "Lookback in days",
+              "default": 90,
+              "title": "Lookback Days"
+            },
+            "description": "Lookback in days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/validation-qa/instrument-types": {
+      "get": {
+        "tags": ["admin-ops"],
+        "summary": "Qa Instrument Types",
+        "operationId": "qa_instrument_types_api_v1_admin_validation_qa_instrument_types_get",
+        "parameters": [
+          {
+            "name": "tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All models", "Higher reasoning", "Lower reasoning"],
+              "type": "string",
+              "default": "All models",
+              "title": "Tier"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All", "Portfolio", "Watchlist", "New Opportunities"],
+              "type": "string",
+              "default": "All",
+              "title": "Segment"
+            }
+          },
+          {
+            "name": "roles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["champion", "legacy"],
+              "type": "string",
+              "default": "champion",
+              "title": "Roles"
+            }
+          },
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "Lookback in days",
+              "default": 90,
+              "title": "Lookback Days"
+            },
+            "description": "Lookback in days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentTypesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/queue": {
+      "get": {
+        "tags": ["dashboard"],
+        "summary": "Dashboard Queue",
+        "operationId": "dashboard_queue_api_v1_dashboard_queue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/macro": {
+      "get": {
+        "tags": ["dashboard"],
+        "summary": "Dashboard Macro",
+        "operationId": "dashboard_macro_api_v1_dashboard_macro_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MacroResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions-board": {
+      "get": {
+        "tags": ["predictions"],
+        "summary": "Predictions Board",
+        "operationId": "predictions_board_api_v1_predictions_board_get",
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          },
+          {
+            "name": "horizon_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 400,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Horizon Days"
+            }
+          },
+          {
+            "name": "min_conviction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 10,
+              "minimum": 0,
+              "default": 0,
+              "title": "Min Conviction"
+            }
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["All", "scheduled", "event"],
+              "type": "string",
+              "default": "All",
+              "title": "Trigger"
+            }
+          },
+          {
+            "name": "hide_low_edge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Hide Low Edge"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions-board/{ticker}": {
+      "get": {
+        "tags": ["predictions"],
+        "summary": "Predictions Drill",
+        "operationId": "predictions_drill_api_v1_predictions_board__ticker__get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrillResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predictions-board/{ticker}/prices": {
+      "get": {
+        "tags": ["predictions"],
+        "summary": "Predictions Prices",
+        "operationId": "predictions_prices_api_v1_predictions_board__ticker__prices_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["1mo", "3mo", "6mo", "1y"],
+              "type": "string",
+              "default": "6mo",
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSeries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation-board": {
+      "get": {
+        "tags": ["validation"],
+        "summary": "Validation Board",
+        "operationId": "validation_board_api_v1_validation_board_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBoard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation-board/history": {
+      "get": {
+        "tags": ["validation"],
+        "summary": "Validation History",
+        "operationId": "validation_history_api_v1_validation_board_history_get",
+        "parameters": [
+          {
+            "name": "wrong_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Wrong Only"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Page size (1-200)",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Page size (1-200)"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from a previous page's next_cursor",
+              "title": "Cursor"
+            },
+            "description": "Opaque cursor from a previous page's next_cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_EvaluatedRow_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation-board/plans": {
+      "get": {
+        "tags": ["validation"],
+        "summary": "Validation Plans",
+        "operationId": "validation_plans_api_v1_validation_board_plans_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlansResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation-board/cap-banner": {
+      "get": {
+        "tags": ["validation"],
+        "summary": "Validation Cap Banner",
+        "operationId": "validation_cap_banner_api_v1_validation_board_cap_banner_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapBanner"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/validation-board/cap-mode": {
+      "post": {
+        "tags": ["validation"],
+        "summary": "Validation Switch Cap",
+        "operationId": "validation_switch_cap_api_v1_validation_board_cap_mode_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapBanner"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chat/sessions": {
       "get": {
         "tags": ["chat"],
@@ -4724,6 +5811,46 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/ticker-context/{ticker}": {
+      "get": {
+        "tags": ["chat"],
+        "summary": "Ticker Context",
+        "operationId": "ticker_context_api_v1_chat_ticker_context__ticker__get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickerContextOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -5520,6 +6647,36 @@
         "type": "object",
         "title": "ActionResult"
       },
+      "ActivePattern": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description"
+          },
+          "weeks_seen": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weeks Seen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["description"],
+        "title": "ActivePattern"
+      },
       "ActivityOut": {
         "properties": {
           "txn_id": {
@@ -5648,6 +6805,23 @@
         "required": ["sector", "value", "pct", "tickers"],
         "title": "AllocationRow"
       },
+      "AllocationSet": {
+        "properties": {
+          "bands": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BandIn"
+            },
+            "type": "object",
+            "maxProperties": 10,
+            "minProperties": 1,
+            "title": "Bands"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["bands"],
+        "title": "AllocationSet"
+      },
       "ApproveBody": {
         "properties": {
           "role": {
@@ -5713,6 +6887,564 @@
         "type": "object",
         "required": ["items"],
         "title": "AttentionResponse"
+      },
+      "BandIn": {
+        "properties": {
+          "target": {
+            "type": "number",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Target"
+          },
+          "min": {
+            "type": "number",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["target", "min", "max"],
+        "title": "BandIn"
+      },
+      "BandOut": {
+        "properties": {
+          "asset_class": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Asset Class"
+          },
+          "target": {
+            "type": "number",
+            "title": "Target"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["asset_class", "target", "min", "max"],
+        "title": "BandOut"
+      },
+      "BlendInfo": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Status"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "min_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min N"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["status", "n", "valid"],
+        "title": "BlendInfo"
+      },
+      "BoardHistoryRow": {
+        "properties": {
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction"
+          },
+          "composite_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Score"
+          },
+          "conviction_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction Score"
+          },
+          "evaluation_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Status"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BoardHistoryRow"
+      },
+      "BoardResponse": {
+        "properties": {
+          "as_of_date": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "As Of Date"
+          },
+          "latest_as_of_date": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Latest As Of Date"
+          },
+          "strip": {
+            "$ref": "#/components/schemas/SystemStrip"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BoardRow"
+            },
+            "type": "array",
+            "maxItems": 800,
+            "title": "Rows"
+          },
+          "opportunity_tickers": {
+            "type": "integer",
+            "title": "Opportunity Tickers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["as_of_date", "latest_as_of_date", "strip", "rows", "opportunity_tickers"],
+        "title": "BoardResponse"
+      },
+      "BoardRow": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company Name"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "conviction_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction Score"
+          },
+          "composite_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Score"
+          },
+          "predicted_return_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return Low"
+          },
+          "predicted_return_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return High"
+          },
+          "fundamental_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundamental Score"
+          },
+          "valuation_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valuation Score"
+          },
+          "research_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Research Score"
+          },
+          "macro_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macro Score"
+          },
+          "news_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "News Score"
+          },
+          "p_strong_down": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Strong Down"
+          },
+          "p_moderate_down": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Moderate Down"
+          },
+          "p_flat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Flat"
+          },
+          "p_moderate_up": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Moderate Up"
+          },
+          "p_strong_up": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Strong Up"
+          },
+          "start_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Price"
+          },
+          "pt_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pt Mean"
+          },
+          "trigger_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Type"
+          },
+          "risk_segment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Segment"
+          },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EdgeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_own_private": {
+            "type": "boolean",
+            "title": "Is Own Private"
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted"
+          },
+          "restricted_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restricted Reason"
+          },
+          "blackout": {
+            "type": "boolean",
+            "title": "Blackout"
+          },
+          "needs_pre_clearance": {
+            "type": "boolean",
+            "title": "Needs Pre Clearance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "ticker",
+          "company_name",
+          "is_own_private",
+          "held",
+          "restricted",
+          "blackout",
+          "needs_pre_clearance"
+        ],
+        "title": "BoardRow"
       },
       "Body_history_commit_api_v1_imports_history__account_id__commit_post": {
         "properties": {
@@ -5831,6 +7563,139 @@
         "type": "object",
         "required": ["count", "value", "unvalued"],
         "title": "BrokerBucket"
+      },
+      "BucketRow": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Label"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "hit_rate": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Hit Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["label", "n", "correct", "hit_rate"],
+        "title": "BucketRow"
+      },
+      "CalibrationOut": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Loss"
+          },
+          "reliability": {
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityBin"
+            },
+            "type": "array",
+            "title": "Reliability"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/BucketRow"
+            },
+            "type": "array",
+            "title": "Buckets"
+          },
+          "conviction": {
+            "items": {
+              "$ref": "#/components/schemas/ConvictionBin"
+            },
+            "type": "array",
+            "title": "Conviction"
+          },
+          "brier_values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Brier Values"
+          },
+          "log_loss_values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Log Loss Values"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["n", "reliability", "buckets", "conviction", "brier_values", "log_loss_values"],
+        "title": "CalibrationOut"
+      },
+      "CapBanner": {
+        "properties": {
+          "recommend": {
+            "type": "boolean",
+            "title": "Recommend"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 800
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "weeks_significant": {
+            "type": "integer",
+            "title": "Weeks Significant"
+          },
+          "weeks_checked": {
+            "type": "integer",
+            "title": "Weeks Checked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["recommend", "is_admin", "weeks_significant", "weeks_checked"],
+        "title": "CapBanner"
       },
       "CashIn": {
         "properties": {
@@ -5978,6 +7843,134 @@
         "title": "CashSet",
         "description": "amount=null forgets the cash line."
       },
+      "ChangePoint": {
+        "properties": {
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "composite_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Score"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ChangePoint"
+      },
+      "ChangeSource": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Source"
+          },
+          "contribution": {
+            "type": "number",
+            "title": "Contribution"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["source", "contribution"],
+        "title": "ChangeSource"
+      },
+      "CheckpointOut": {
+        "properties": {
+          "saved_at": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Saved At"
+          },
+          "run_date": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Run Date"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointPhase"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Phases"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["saved_at", "run_date", "phases"],
+        "title": "CheckpointOut"
+      },
+      "CheckpointPhase": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phase"
+          },
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Pending"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Error",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["phase", "pending", "pending_count"],
+        "title": "CheckpointPhase"
+      },
       "CodeConfirm": {
         "properties": {
           "code": {
@@ -6085,6 +8078,71 @@
           "can_confirm_push"
         ],
         "title": "ContactOut"
+      },
+      "ConvictionBand": {
+        "properties": {
+          "band": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Band"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "target_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pct"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["band", "n"],
+        "title": "ConvictionBand"
+      },
+      "ConvictionBin": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Label"
+          },
+          "mid": {
+            "type": "number",
+            "title": "Mid"
+          },
+          "accuracy": {
+            "type": "number",
+            "title": "Accuracy"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["label", "mid", "accuracy", "n"],
+        "title": "ConvictionBin"
       },
       "CsvSuggestion": {
         "properties": {
@@ -6558,6 +8616,27 @@
         "required": ["date_from", "date_to", "counts"],
         "title": "DbCounts"
       },
+      "DbDates": {
+        "properties": {
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "earliest": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Earliest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["exists", "count", "earliest"],
+        "title": "DbDates"
+      },
       "Deleted": {
         "properties": {
           "deleted": {
@@ -6574,6 +8653,18 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Deleted"
+      },
+      "DisclaimerSet": {
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["accepted"],
+        "title": "DisclaimerSet"
       },
       "DiscoveredSignal": {
         "properties": {
@@ -6611,6 +8702,528 @@
         "required": ["ticker"],
         "title": "DiscoveredSignal"
       },
+      "DrillResponse": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company Name"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DrillRow"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Rows"
+          },
+          "own_private_horizons": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Own Private Horizons"
+          },
+          "panel": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Panel"
+          },
+          "valuation_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valuation Label"
+          },
+          "why_changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyChanged"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/BoardHistoryRow"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "History"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["ticker", "company_name", "rows", "own_private_horizons", "panel", "history"],
+        "title": "DrillResponse"
+      },
+      "DrillRow": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company Name"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "conviction_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction Score"
+          },
+          "composite_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Score"
+          },
+          "predicted_return_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return Low"
+          },
+          "predicted_return_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return High"
+          },
+          "fundamental_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundamental Score"
+          },
+          "valuation_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valuation Score"
+          },
+          "research_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Research Score"
+          },
+          "macro_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macro Score"
+          },
+          "news_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "News Score"
+          },
+          "p_strong_down": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Strong Down"
+          },
+          "p_moderate_down": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Moderate Down"
+          },
+          "p_flat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Flat"
+          },
+          "p_moderate_up": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Moderate Up"
+          },
+          "p_strong_up": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Strong Up"
+          },
+          "start_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Price"
+          },
+          "pt_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pt Mean"
+          },
+          "trigger_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Type"
+          },
+          "risk_segment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Segment"
+          },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EdgeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_own_private": {
+            "type": "boolean",
+            "title": "Is Own Private"
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted"
+          },
+          "restricted_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restricted Reason"
+          },
+          "blackout": {
+            "type": "boolean",
+            "title": "Blackout"
+          },
+          "needs_pre_clearance": {
+            "type": "boolean",
+            "title": "Needs Pre Clearance"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 6000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "model_provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Provider"
+          },
+          "changed_from_previous": {
+            "type": "boolean",
+            "title": "Changed From Previous"
+          },
+          "previous_prediction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Prediction"
+          },
+          "snapshot_fundamentals_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Fundamentals Score"
+          },
+          "snapshot_news_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot News Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "ticker",
+          "company_name",
+          "is_own_private",
+          "held",
+          "restricted",
+          "blackout",
+          "needs_pre_clearance",
+          "changed_from_previous"
+        ],
+        "title": "DrillRow"
+      },
+      "EdgeOut": {
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["n"],
+        "title": "EdgeOut"
+      },
       "EntryResult": {
         "properties": {
           "txn": {
@@ -6634,6 +9247,180 @@
         "type": "object",
         "required": ["txn"],
         "title": "EntryResult"
+      },
+      "EvaluatedRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Key"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "group": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Group"
+          },
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "predicted_direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Direction"
+          },
+          "start_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Price"
+          },
+          "predicted_return_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return Low"
+          },
+          "predicted_return_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return High"
+          },
+          "actual_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Return"
+          },
+          "distribution": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Distribution"
+          },
+          "bucket": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "conviction_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction Score"
+          },
+          "excess_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excess Return"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["key", "group", "ticker", "distribution"],
+        "title": "EvaluatedRow"
       },
       "FeeIn": {
         "properties": {
@@ -6691,6 +9478,98 @@
         "type": "object",
         "required": ["amount", "trade_date"],
         "title": "FeeIn"
+      },
+      "FiredItem": {
+        "properties": {
+          "urgency": {
+            "type": "integer",
+            "title": "Urgency"
+          },
+          "tone": {
+            "type": "string",
+            "enum": ["danger", "warning", "success", "purple"],
+            "title": "Tone"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "ticker_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker Label"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Title"
+          },
+          "action_page": {
+            "type": "string",
+            "enum": ["chat", "predictions", "portfolio", "validation", "opportunity_engine"],
+            "title": "Action Page"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["urgency", "tone", "title", "action_page"],
+        "title": "FiredItem"
+      },
+      "FitOut": {
+        "properties": {
+          "current_weight_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Weight Pct"
+          },
+          "sector_concentration_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector Concentration Pct"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FitOut"
       },
       "Freshness": {
         "properties": {
@@ -7034,6 +9913,110 @@
         "required": ["category", "label", "cells"],
         "title": "GridRow"
       },
+      "GroupBlock": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description"
+          },
+          "has_results": {
+            "type": "boolean",
+            "title": "Has Results"
+          },
+          "n_dates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Dates"
+          },
+          "best_horizon": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Horizon"
+          },
+          "tickers": {
+            "type": "integer",
+            "title": "Tickers"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "level_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Label"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "horizons": {
+            "items": {
+              "$ref": "#/components/schemas/HorizonCard"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Horizons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["label", "description", "has_results", "tickers", "horizons"],
+        "title": "GroupBlock"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7046,6 +10029,166 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HeadToHeadRow": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "pairs": {
+            "type": "integer",
+            "title": "Pairs"
+          },
+          "dates": {
+            "type": "integer",
+            "title": "Dates"
+          },
+          "production_models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Production Models"
+          },
+          "challenger_models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Challenger Models"
+          },
+          "production_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production Accuracy"
+          },
+          "challenger_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenger Accuracy"
+          },
+          "production_brier_skill_five": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production Brier Skill Five"
+          },
+          "challenger_brier_skill_five": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenger Brier Skill Five"
+          },
+          "both_right": {
+            "type": "integer",
+            "title": "Both Right"
+          },
+          "production_only": {
+            "type": "integer",
+            "title": "Production Only"
+          },
+          "challenger_only": {
+            "type": "integer",
+            "title": "Challenger Only"
+          },
+          "both_wrong": {
+            "type": "integer",
+            "title": "Both Wrong"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "horizon_days",
+          "pairs",
+          "dates",
+          "production_models",
+          "challenger_models",
+          "both_right",
+          "production_only",
+          "challenger_only",
+          "both_wrong"
+        ],
+        "title": "HeadToHeadRow"
+      },
+      "HealthCardResponse": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "As Of"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Version"
+          },
+          "last_snapshot_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Snapshot Date"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/HealthScope"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Scopes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["as_of", "scopes"],
+        "title": "HealthCardResponse"
       },
       "HealthCheck": {
         "properties": {
@@ -7136,6 +10279,24 @@
         "additionalProperties": false,
         "type": "object",
         "title": "HealthProfile"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["status", "version"],
+        "title": "HealthResponse"
       },
       "HealthScope": {
         "properties": {
@@ -7610,6 +10771,46 @@
         ],
         "title": "HoldingsSummary"
       },
+      "HorizonCard": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "n_dates": {
+            "type": "integer",
+            "title": "N Dates"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreCell"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Items"
+          },
+          "by_recommendation": {
+            "items": {
+              "$ref": "#/components/schemas/RecExcess"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "By Recommendation"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreTrendPoint"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Trend"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["horizon_days", "n_dates", "items", "by_recommendation", "trend"],
+        "title": "HorizonCard"
+      },
       "ImportChoices": {
         "properties": {
           "labels": {
@@ -7866,6 +11067,248 @@
         "type": "object",
         "required": ["kind", "amount", "trade_date"],
         "title": "IncomeIn"
+      },
+      "InstrumentBaselineRow": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "instrument_type": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Instrument Type"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "best_baseline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Baseline"
+          },
+          "best_baseline_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Baseline Accuracy"
+          },
+          "brier_skill_five": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier Skill Five"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["horizon_days", "instrument_type", "n"],
+        "title": "InstrumentBaselineRow"
+      },
+      "InstrumentTypeRow": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "instrument_type": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Instrument Type"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "dir_acc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dir Acc"
+          },
+          "mean_excess": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Excess"
+          },
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "n_leveraged": {
+            "type": "integer",
+            "title": "N Leveraged"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["horizon_days", "instrument_type", "n", "n_leveraged"],
+        "title": "InstrumentTypeRow"
+      },
+      "InstrumentTypesOut": {
+        "properties": {
+          "by_type": {
+            "items": {
+              "$ref": "#/components/schemas/InstrumentTypeRow"
+            },
+            "type": "array",
+            "title": "By Type"
+          },
+          "baselines": {
+            "items": {
+              "$ref": "#/components/schemas/InstrumentBaselineRow"
+            },
+            "type": "array",
+            "title": "Baselines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["by_type", "baselines"],
+        "title": "InstrumentTypesOut"
+      },
+      "InvestorOptionsResponse": {
+        "properties": {
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileDefOut"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Profiles"
+          },
+          "quiz": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionOut"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Quiz"
+          },
+          "default_emergency_reserve_amount": {
+            "type": "number",
+            "title": "Default Emergency Reserve Amount"
+          },
+          "effective_allocation": {
+            "items": {
+              "$ref": "#/components/schemas/BandOut"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Effective Allocation"
+          },
+          "allocation_source": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Allocation Source"
+          },
+          "effective_max_sector_pct": {
+            "type": "number",
+            "title": "Effective Max Sector Pct"
+          },
+          "effective_max_issuer_pct": {
+            "type": "number",
+            "title": "Effective Max Issuer Pct"
+          },
+          "effective_max_position_pct": {
+            "type": "number",
+            "title": "Effective Max Position Pct"
+          },
+          "effective_max_candidate_pct_of_cash": {
+            "type": "number",
+            "title": "Effective Max Candidate Pct Of Cash"
+          },
+          "profile_version": {
+            "type": "integer",
+            "title": "Profile Version"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "disclaimer_accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disclaimer Accepted At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profiles",
+          "quiz",
+          "default_emergency_reserve_amount",
+          "effective_allocation",
+          "allocation_source",
+          "effective_max_sector_pct",
+          "effective_max_issuer_pct",
+          "effective_max_position_pct",
+          "effective_max_candidate_pct_of_cash",
+          "profile_version"
+        ],
+        "title": "InvestorOptionsResponse"
       },
       "InvestorOut": {
         "properties": {
@@ -8127,6 +11570,55 @@
         "type": "object",
         "title": "LastRun"
       },
+      "LastRunOut": {
+        "properties": {
+          "job_type": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Job Type"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["job_type"],
+        "title": "LastRunOut"
+      },
       "LedgerImported": {
         "properties": {
           "run_id": {
@@ -8352,6 +11844,46 @@
         "required": ["line", "status"],
         "title": "LedgerPreviewRow"
       },
+      "LimitOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Name"
+          },
+          "limit_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Pct"
+          },
+          "actual_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Pct"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["name", "status"],
+        "title": "LimitOut"
+      },
       "LogoutResponse": {
         "properties": {
           "end_session_url": {
@@ -8481,6 +12013,107 @@
         "type": "object",
         "required": ["open_transaction_id", "status"],
         "title": "LotOut"
+      },
+      "MacroResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "vix": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vix"
+          },
+          "t10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T10"
+          },
+          "t2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T2"
+          },
+          "ff": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ff"
+          },
+          "cpi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpi"
+          },
+          "hy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hy"
+          },
+          "spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spread"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["available"],
+        "title": "MacroResponse"
       },
       "MeResponse": {
         "properties": {
@@ -8703,6 +12336,149 @@
         "type": "object",
         "required": ["contacts", "grid", "preferences", "can_test", "recent"],
         "title": "NotificationsResponse"
+      },
+      "OppContextItem": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "correlation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation"
+          },
+          "top_sector": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Sector"
+          },
+          "top_sector_before_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Sector Before Pct"
+          },
+          "top_sector_after_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Sector After Pct"
+          },
+          "beta_vs_spy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta Vs Spy"
+          },
+          "times_identified": {
+            "type": "integer",
+            "title": "Times Identified",
+            "default": 0
+          },
+          "first_identified_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Identified Date"
+          },
+          "first_composite_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Composite Score"
+          },
+          "current_composite_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Composite Score"
+          },
+          "score_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Change"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["ticker"],
+        "title": "OppContextItem"
+      },
+      "OppContextResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OppContextItem"
+            },
+            "type": "array",
+            "maxItems": 15,
+            "title": "Items"
+          },
+          "watchlist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Watchlist"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["items", "watchlist"],
+        "title": "OppContextResponse"
       },
       "OpportunitiesResponse": {
         "properties": {
@@ -8945,6 +12721,36 @@
         "required": ["items", "total"],
         "title": "Page[AccountOut]"
       },
+      "Page_EvaluatedRow_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluatedRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["items", "total"],
+        "title": "Page[EvaluatedRow]"
+      },
       "Page_HoldingOut_": {
         "properties": {
           "items": {
@@ -9155,6 +12961,134 @@
         "required": ["items", "total"],
         "title": "Page[TxnOut]"
       },
+      "PermissionOut": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Decision"
+          },
+          "memo": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Memo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["decision", "memo"],
+        "title": "PermissionOut"
+      },
+      "PhaseOut": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phase"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Status"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["phase", "status", "total", "completed", "failed"],
+        "title": "PhaseOut"
+      },
+      "PipelineRunOut": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Run Id"
+          },
+          "job_type": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Job Type"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Status"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "total_tickers": {
+            "type": "integer",
+            "title": "Total Tickers",
+            "default": 0
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseOut"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Phases"
+          },
+          "scored": {
+            "items": {
+              "$ref": "#/components/schemas/ScoredOut"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Scored"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["run_id", "job_type", "status", "phases", "scored"],
+        "title": "PipelineRunOut"
+      },
       "PlanAccount": {
         "properties": {
           "label": {
@@ -9264,6 +13198,203 @@
         "required": ["label", "broker", "account_masked", "positions", "added", "removed", "updated", "unchanged"],
         "title": "PlanAccount"
       },
+      "PlanColumn": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Label"
+          },
+          "tooltip": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Tooltip"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["horizon_days", "label", "tooltip"],
+        "title": "PlanColumn"
+      },
+      "PlanDetails": {
+        "properties": {
+          "edge_headline": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Edge Headline"
+          },
+          "edge_reading": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Edge Reading"
+          },
+          "realized": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Realized"
+          },
+          "simulator_said": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Simulator Said"
+          },
+          "edge_range": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Edge Range"
+          },
+          "edge_n": {
+            "type": "integer",
+            "title": "Edge N"
+          },
+          "reliability": {
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityPoint"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Reliability"
+          },
+          "conviction": {
+            "items": {
+              "$ref": "#/components/schemas/ConvictionBand"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Conviction"
+          },
+          "blend": {
+            "$ref": "#/components/schemas/BlendInfo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "edge_headline",
+          "edge_reading",
+          "realized",
+          "simulator_said",
+          "edge_range",
+          "edge_n",
+          "reliability",
+          "conviction",
+          "blend"
+        ],
+        "title": "PlanDetails"
+      },
+      "PlanRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreCell"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["key", "title", "items"],
+        "title": "PlanRow"
+      },
+      "PlansResponse": {
+        "properties": {
+          "has_plans": {
+            "type": "boolean",
+            "title": "Has Plans"
+          },
+          "best_horizon": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Horizon"
+          },
+          "n_dates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Dates"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "established_dates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Established Dates"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/PlanColumn"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRow"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Rows"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["has_plans", "columns", "rows"],
+        "title": "PlansResponse"
+      },
       "PositionCreate": {
         "properties": {
           "ticker": {
@@ -9335,6 +13466,76 @@
         "required": ["ticker", "shares"],
         "title": "PositionCreate"
       },
+      "PositionOut": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Summary"
+          },
+          "forecast_direction": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Forecast Direction"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "weight_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Pct"
+          },
+          "cost_basis_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis Total"
+          },
+          "unrealized_gain_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain Pct"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LimitOut"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Limits"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["summary", "forecast_direction", "limits"],
+        "title": "PositionOut"
+      },
       "PositionPatch": {
         "properties": {
           "shares": {
@@ -9380,6 +13581,106 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PositionPatch"
+      },
+      "PostmortemReport": {
+        "properties": {
+          "report_date": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Report Date"
+          },
+          "period": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Period"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Patterns"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Suggestions"
+          },
+          "segment_flags": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentFlag"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Segment Flags"
+          },
+          "candidate_guardrails": {
+            "items": {
+              "$ref": "#/components/schemas/ActivePattern"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Candidate Guardrails"
+          },
+          "wrong_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wrong Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["report_date", "period", "patterns", "suggestions", "segment_flags", "candidate_guardrails"],
+        "title": "PostmortemReport"
+      },
+      "PostmortemsOut": {
+        "properties": {
+          "active_patterns": {
+            "items": {
+              "$ref": "#/components/schemas/ActivePattern"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Active Patterns"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/PostmortemReport"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Reports"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["active_patterns", "reports"],
+        "title": "PostmortemsOut"
       },
       "PredictionDetail": {
         "properties": {
@@ -10134,6 +14435,131 @@
         "type": "object",
         "title": "PreferencesSet"
       },
+      "PriceSeries": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Dates"
+          },
+          "open": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Open"
+          },
+          "close": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Close"
+          },
+          "volume": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Volume"
+          },
+          "sma20": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Sma20"
+          },
+          "sma50": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Sma50"
+          },
+          "sma200": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Sma200"
+          },
+          "rsi14": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Rsi14"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["available", "dates", "open", "close", "volume", "sma20", "sma50", "sma200", "rsi14"],
+        "title": "PriceSeries"
+      },
       "PriceSet": {
         "properties": {
           "price": {
@@ -10159,6 +14585,62 @@
         "type": "object",
         "required": ["price"],
         "title": "PriceSet"
+      },
+      "ProfileDefOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Key"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Display Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Description"
+          },
+          "max_sector_pct": {
+            "type": "number",
+            "title": "Max Sector Pct"
+          },
+          "max_issuer_pct": {
+            "type": "number",
+            "title": "Max Issuer Pct"
+          },
+          "max_position_pct": {
+            "type": "number",
+            "title": "Max Position Pct"
+          },
+          "max_candidate_pct_of_cash": {
+            "type": "number",
+            "title": "Max Candidate Pct Of Cash"
+          },
+          "allocation": {
+            "items": {
+              "$ref": "#/components/schemas/BandOut"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Allocation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "display_name",
+          "description",
+          "max_sector_pct",
+          "max_issuer_pct",
+          "max_position_pct",
+          "max_candidate_pct_of_cash",
+          "allocation"
+        ],
+        "title": "ProfileDefOut"
       },
       "ProfilePatch": {
         "properties": {
@@ -10509,6 +14991,27 @@
         "title": "PushSetupOut",
         "description": "The ntfy topic is a secret: returned ONLY to its owner, ONLY from this explicit action (never from a GET)."
       },
+      "QaMeta": {
+        "properties": {
+          "system_version": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "System Version"
+          },
+          "model_tiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Model Tiers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["system_version", "model_tiers"],
+        "title": "QaMeta"
+      },
       "QueryOut": {
         "properties": {
           "name": {
@@ -10535,6 +15038,98 @@
         "required": ["name", "title", "takes"],
         "title": "QueryOut"
       },
+      "QueueItem": {
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": ["critical", "watch", "opportunity"],
+            "title": "Priority"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "ticker_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker Label"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Title"
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Why"
+          },
+          "action_page": {
+            "type": "string",
+            "enum": ["chat", "predictions", "portfolio", "validation", "opportunity_engine"],
+            "title": "Action Page"
+          },
+          "requires_action": {
+            "type": "boolean",
+            "title": "Requires Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["priority", "title", "why", "action_page", "requires_action"],
+        "title": "QueueItem"
+      },
+      "QueueResponse": {
+        "properties": {
+          "queue": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Queue"
+          },
+          "fired": {
+            "items": {
+              "$ref": "#/components/schemas/FiredItem"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Fired"
+          },
+          "sync_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["queue", "fired"],
+        "title": "QueueResponse"
+      },
       "QuizAnswers": {
         "properties": {
           "answers": {
@@ -10550,6 +15145,50 @@
         "type": "object",
         "required": ["answers"],
         "title": "QuizAnswers"
+      },
+      "QuizOptionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["key", "label"],
+        "title": "QuizOptionOut"
+      },
+      "QuizQuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Text"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/QuizOptionOut"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "text", "options"],
+        "title": "QuizQuestionOut"
       },
       "QuizResultOut": {
         "properties": {
@@ -10650,6 +15289,38 @@
         "required": ["open_transaction_id", "quantity", "proceeds"],
         "title": "Realized"
       },
+      "RecExcess": {
+        "properties": {
+          "recommendation": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Recommendation"
+          },
+          "mean_excess": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Excess"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "n_dates": {
+            "type": "integer",
+            "title": "N Dates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["recommendation", "n", "n_dates"],
+        "title": "RecExcess"
+      },
       "RecentNotification": {
         "properties": {
           "when": {
@@ -10689,6 +15360,73 @@
         "type": "object",
         "required": ["when", "type", "channel", "status"],
         "title": "RecentNotification"
+      },
+      "ReliabilityBin": {
+        "properties": {
+          "bin_label": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Bin Label"
+          },
+          "mean_stated": {
+            "type": "number",
+            "title": "Mean Stated"
+          },
+          "actual_hit_rate": {
+            "type": "number",
+            "title": "Actual Hit Rate"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["bin_label", "mean_stated", "actual_hit_rate", "n"],
+        "title": "ReliabilityBin"
+      },
+      "ReliabilityPoint": {
+        "properties": {
+          "mean_pred": {
+            "type": "number",
+            "title": "Mean Pred"
+          },
+          "realized": {
+            "type": "number",
+            "title": "Realized"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["mean_pred", "realized", "n"],
+        "title": "ReliabilityPoint"
       },
       "Removed": {
         "properties": {
@@ -10849,6 +15587,168 @@
         "required": ["ticker", "source"],
         "title": "RiskFlag"
       },
+      "RoleRow": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Label"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "best_baseline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Baseline"
+          },
+          "best_baseline_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Baseline Accuracy"
+          },
+          "brier_skill_binary": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier Skill Binary"
+          },
+          "brier_skill_five": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier Skill Five"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["horizon_days", "label", "n"],
+        "title": "RoleRow"
+      },
+      "RolesOut": {
+        "properties": {
+          "by_role": {
+            "items": {
+              "$ref": "#/components/schemas/RoleRow"
+            },
+            "type": "array",
+            "title": "By Role"
+          },
+          "head_to_head": {
+            "items": {
+              "$ref": "#/components/schemas/HeadToHeadRow"
+            },
+            "type": "array",
+            "title": "Head To Head"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["by_role", "head_to_head"],
+        "title": "RolesOut"
+      },
+      "RollingPoint": {
+        "properties": {
+          "metric_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Date"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "directional_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directional Accuracy"
+          },
+          "brier_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier Score"
+          },
+          "mean_log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Log Loss"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RollingPoint"
+      },
       "RoutingSet": {
         "properties": {
           "category": {
@@ -10870,6 +15770,133 @@
         "type": "object",
         "required": ["category", "channel", "enabled"],
         "title": "RoutingSet"
+      },
+      "RowTitle": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["key", "title"],
+        "title": "RowTitle"
+      },
+      "ScheduleOverview": {
+        "properties": {
+          "cadence": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Cadence"
+          },
+          "last_runs": {
+            "items": {
+              "$ref": "#/components/schemas/LastRunOut"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Last Runs"
+          },
+          "checkpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["cadence", "last_runs"],
+        "title": "ScheduleOverview"
+      },
+      "ScoreCell": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Title"
+          },
+          "display": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Display"
+          },
+          "verdict": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Verdict"
+          },
+          "tooltip": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Tooltip"
+          },
+          "row_tooltip": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Row Tooltip"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["key", "title", "display", "verdict", "tooltip", "row_tooltip"],
+        "title": "ScoreCell"
+      },
+      "ScoreTrendPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Date"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["date"],
+        "title": "ScoreTrendPoint"
+      },
+      "ScoredOut": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["horizon_days", "n"],
+        "title": "ScoredOut"
       },
       "ScreenerResponse": {
         "properties": {
@@ -10917,6 +15944,66 @@
         "type": "object",
         "required": ["items", "total"],
         "title": "ScreenerResponse"
+      },
+      "SegmentFlag": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "baseline_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Accuracy"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["description"],
+        "title": "SegmentFlag"
       },
       "SessionCreate": {
         "properties": {
@@ -11112,6 +16199,69 @@
         "required": ["phases"],
         "title": "SkipSet"
       },
+      "SystemStrip": {
+        "properties": {
+          "has_predictions": {
+            "type": "boolean",
+            "title": "Has Predictions"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run"
+          },
+          "system_version": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "System Version"
+          },
+          "predictions_today": {
+            "type": "integer",
+            "title": "Predictions Today"
+          },
+          "coverage_today": {
+            "type": "integer",
+            "title": "Coverage Today"
+          },
+          "total_tickers": {
+            "type": "integer",
+            "title": "Total Tickers"
+          },
+          "matured": {
+            "type": "integer",
+            "title": "Matured"
+          },
+          "brier_5d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier 5D"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "has_predictions",
+          "system_version",
+          "predictions_today",
+          "coverage_today",
+          "total_tickers",
+          "matured"
+        ],
+        "title": "SystemStrip"
+      },
       "TableOut": {
         "properties": {
           "columns": {
@@ -11181,6 +16331,54 @@
         "type": "object",
         "required": ["channel"],
         "title": "TestSend"
+      },
+      "TickerContextOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermissionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permission_error": {
+            "type": "boolean",
+            "title": "Permission Error",
+            "default": false
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["ticker"],
+        "title": "TickerContextOut"
       },
       "TradeIn": {
         "properties": {
@@ -11279,6 +16477,329 @@
         "type": "object",
         "required": ["ticker", "side", "quantity", "price", "trade_date"],
         "title": "TradeIn"
+      },
+      "TrendPoint": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "brier_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier Score"
+          },
+          "log_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Loss"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "actual_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Return"
+          },
+          "predicted_return_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return Low"
+          },
+          "predicted_return_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Return High"
+          },
+          "conviction_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conviction Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TrendPoint"
+      },
+      "TrendResponse": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Scope"
+          },
+          "period": {
+            "type": "string",
+            "maxLength": 4,
+            "title": "Period"
+          },
+          "security_type": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Security Type"
+          },
+          "has_history": {
+            "type": "boolean",
+            "title": "Has History"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Dates"
+          },
+          "value": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Value"
+          },
+          "cost": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Cost"
+          },
+          "gain_abs": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Gain Abs"
+          },
+          "gain_pct": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Gain Pct"
+          },
+          "recorded_change_pct": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Recorded Change Pct"
+          },
+          "investment_return_pct": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Investment Return Pct"
+          },
+          "estimated_dates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Estimated Dates"
+          },
+          "return_method": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Return Method"
+          },
+          "return_intervals": {
+            "type": "integer",
+            "title": "Return Intervals"
+          },
+          "return_start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Start Date"
+          },
+          "return_end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return End Date"
+          },
+          "ledger_cash": {
+            "type": "number",
+            "title": "Ledger Cash"
+          },
+          "ledger_cash_coverage": {
+            "type": "integer",
+            "title": "Ledger Cash Coverage"
+          },
+          "ledger_fees": {
+            "type": "number",
+            "title": "Ledger Fees"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "period",
+          "security_type",
+          "has_history",
+          "dates",
+          "value",
+          "cost",
+          "gain_abs",
+          "gain_pct",
+          "recorded_change_pct",
+          "investment_return_pct",
+          "estimated_dates",
+          "return_method",
+          "return_intervals",
+          "ledger_cash",
+          "ledger_cash_coverage",
+          "ledger_fees"
+        ],
+        "title": "TrendResponse"
+      },
+      "TrendsOut": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Points"
+          },
+          "rolling": {
+            "items": {
+              "$ref": "#/components/schemas/RollingPoint"
+            },
+            "type": "array",
+            "title": "Rolling"
+          },
+          "volume": {
+            "items": {
+              "$ref": "#/components/schemas/VolumePoint"
+            },
+            "type": "array",
+            "title": "Volume"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["points", "rolling", "volume"],
+        "title": "TrendsOut"
       },
       "TxnOut": {
         "properties": {
@@ -11550,6 +17071,74 @@
         "required": ["id", "email", "owner", "role", "enabled", "bound"],
         "title": "UserOut"
       },
+      "ValidationBoard": {
+        "properties": {
+          "system_version": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "System Version"
+          },
+          "lookback_days": {
+            "type": "integer",
+            "title": "Lookback Days"
+          },
+          "established_dates": {
+            "type": "integer",
+            "title": "Established Dates"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupBlock"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Groups"
+          },
+          "horizons": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Horizons"
+          },
+          "chart_horizon": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chart Horizon"
+          },
+          "all_prices": {
+            "type": "boolean",
+            "title": "All Prices"
+          },
+          "row_titles": {
+            "items": {
+              "$ref": "#/components/schemas/RowTitle"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Row Titles"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "system_version",
+          "lookback_days",
+          "established_dates",
+          "groups",
+          "horizons",
+          "all_prices",
+          "row_titles"
+        ],
+        "title": "ValidationBoard"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -11667,6 +17256,56 @@
         "required": ["segment", "lookback_days", "rows"],
         "title": "ValidationResponse"
       },
+      "VersionRow": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Version"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "dir_acc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dir Acc"
+          },
+          "mean_excess": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Excess"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["version", "n"],
+        "title": "VersionRow"
+      },
       "VoidIn": {
         "properties": {
           "reason": {
@@ -11680,6 +17319,27 @@
         "type": "object",
         "required": ["reason"],
         "title": "VoidIn"
+      },
+      "VolumePoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Date"
+          },
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["date", "horizon_days", "n"],
+        "title": "VolumePoint"
       },
       "WatchlistAdd": {
         "properties": {
@@ -12004,6 +17664,43 @@
         ],
         "title": "WealthResponse"
       },
+      "WhyChanged": {
+        "properties": {
+          "yesterday": {
+            "$ref": "#/components/schemas/ChangePoint"
+          },
+          "today": {
+            "$ref": "#/components/schemas/ChangePoint"
+          },
+          "breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeSource"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Breakdown"
+          },
+          "net_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Change"
+          },
+          "weights_available": {
+            "type": "boolean",
+            "title": "Weights Available"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["yesterday", "today", "breakdown", "weights_available"],
+        "title": "WhyChanged"
+      },
       "WithheldOut": {
         "properties": {
           "ticker": {
@@ -12033,78 +17730,6 @@
         "type": "object",
         "required": ["ticker", "status"],
         "title": "WithheldOut"
-      },
-      "api__schemas__dashboard__HealthResponse": {
-        "properties": {
-          "as_of": {
-            "type": "string",
-            "maxLength": 20,
-            "title": "As Of"
-          },
-          "profile": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HealthProfile"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "health_version": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Health Version"
-          },
-          "last_snapshot_date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Snapshot Date"
-          },
-          "scopes": {
-            "items": {
-              "$ref": "#/components/schemas/HealthScope"
-            },
-            "type": "array",
-            "maxItems": 60,
-            "title": "Scopes"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": ["as_of", "scopes"],
-        "title": "HealthResponse"
-      },
-      "api__schemas__health__HealthResponse": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "const": "ok",
-            "title": "Status"
-          },
-          "version": {
-            "type": "string",
-            "maxLength": 32,
-            "title": "Version"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": ["status", "version"],
-        "title": "HealthResponse"
       }
     }
   }

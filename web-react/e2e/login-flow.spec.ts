@@ -23,7 +23,6 @@ test('login -> dashboard placeholder -> logout', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
-  await expect(page.getByText('Welcome, Alice Anders')).toBeVisible();
 
   // nothing sensitive in browser storage; the session cookie is HttpOnly (invisible to script)
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);

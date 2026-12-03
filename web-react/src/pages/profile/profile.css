@@ -1,0 +1,239 @@
+.pf-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pf-strip .card {
+  padding: 14px 18px;
+}
+.pf-cap {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b7280;
+}
+.pf-val {
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+.pf-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+}
+.pf-badge.success {
+  color: var(--success);
+  background: var(--success-light);
+}
+.pf-badge.warning {
+  color: var(--warning);
+  background: var(--warning-light);
+}
+.pf-badge.neutral {
+  color: var(--neutral);
+  background: var(--neutral-light);
+}
+.pf-badge.primary {
+  color: var(--primary);
+  background: var(--primary-light);
+}
+.pf-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 8px;
+}
+.pf-title h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.pf-sec {
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  margin: 12px 0;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.pf-sec > summary {
+  cursor: pointer;
+  padding: 12px 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+}
+.pf-sec > summary::-webkit-details-marker {
+  display: none;
+}
+.pf-sec > summary::before {
+  content: '▸';
+  color: var(--text-muted);
+}
+.pf-sec[open] > summary::before {
+  content: '▾';
+}
+.pf-sec-body {
+  padding: 4px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf-grid {
+  display: grid;
+  gap: 12px;
+}
+.pf-grid.c3 {
+  grid-template-columns: 3fr 1.2fr 2.5fr;
+}
+.pf-grid.c4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.pf-grid.c2 {
+  grid-template-columns: 1fr 1fr;
+}
+.pf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.pf-field input,
+.pf-field select,
+.pf-field textarea,
+.pf-inline input,
+.pf-inline select {
+  font: inherit;
+  font-weight: 400;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.pf-field input:disabled {
+  background: var(--neutral-light);
+  color: var(--text-muted);
+}
+.pf-help {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.pf-inline {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pf-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.pf-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-soft);
+  flex-wrap: wrap;
+}
+.pf-bars .bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 5px 0;
+  font-size: 0.82rem;
+}
+.pf-bars .lbl {
+  width: 150px;
+  color: #374151;
+}
+.pf-bars .track {
+  flex: 1;
+  background: #f3f4f6;
+  border-radius: 6px;
+  height: 10px;
+}
+.pf-bars .fill {
+  height: 10px;
+  border-radius: 6px;
+}
+.pf-bars .val {
+  width: 130px;
+  text-align: right;
+  color: #111827;
+}
+.pf-bars .rng {
+  color: #9ca3af;
+}
+.pf-alloc {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.pf-alloc input {
+  width: 100%;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pf-routing {
+  display: grid;
+  grid-template-columns: 3.2fr 1fr 1fr 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.pf-routing .h {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.pf-radio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.pf-radio legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.pf-code {
+  font-family: ui-monospace, monospace;
+  background: var(--neutral-light);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+}
+.pf-confirm {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.8rem;
+}
+.btn.small {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+.btn.danger {
+  color: var(--danger);
+}
+@media (max-width: 800px) {
+  .pf-strip,
+  .pf-grid.c3,
+  .pf-grid.c4,
+  .pf-grid.c2 {
+    grid-template-columns: 1fr;
+  }
+}

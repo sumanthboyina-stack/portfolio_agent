@@ -66,15 +66,17 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
     if (token) headers['X-CSRF-Token'] = token;
   }
   if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
-  let body: string | undefined;
-  if (opts.body !== undefined) {
+  let payload: BodyInit | undefined;
+  if (opts.body instanceof FormData) {
+    payload = opts.body; // multipart upload: the browser sets Content-Type with its boundary
+  } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json';
-    body = JSON.stringify(opts.body);
+    payload = JSON.stringify(opts.body);
   }
   const res = await fetch(url(path, opts.query), {
     method,
     headers,
-    body,
+    body: payload,
     signal: opts.signal ?? null,
     credentials: 'same-origin',
   });
@@ -96,6 +98,9 @@ export const api = {
     apiFetch<T>(path, { ...opts, method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
     apiFetch<T>(path, { ...opts, method: 'PATCH', body }),
+  /** Multipart file upload (CSRF, same-origin credentials, problem+json and the 401 redirect all still apply). */
+  upload: <T>(path: string, form: FormData, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
+    apiFetch<T>(path, { ...opts, method: 'POST', body: form }),
   delete: <T>(path: string, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
     apiFetch<T>(path, { ...opts, method: 'DELETE' }),
 };

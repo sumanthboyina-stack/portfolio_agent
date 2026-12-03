@@ -22,5 +22,5 @@ export const NAV_ACCOUNT: NavItem[] = [
   { key: 'schedule', icon: 'calendar_month', label: 'Schedule', to: '/schedule', adminOnly: true },
   { key: 'validation_qa', icon: 'science', label: 'Validation QA', to: '/validation-qa', adminOnly: true },
   { key: 'database', icon: 'database', label: 'Database', to: '/database', adminOnly: true },
-  { key: 'restricted', icon: 'block', label: 'Restricted List', to: '/restricted', adminOnly: true },
+  { key: 'restricted', icon: 'block', label: 'Restricted List', to: '/restricted' },
 ];

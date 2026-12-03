@@ -81,6 +81,8 @@ async def logout(request: Request) -> Response:
 
 async def set_user(request: Request) -> Response:
     state["email"] = str((await request.json()).get("email", "alice@example.test"))
+    if state.get("app") is not None:
+        state["app"].state.limiter.reset()   # dev/e2e only: a suite signs in far more than 10x/min from one IP
     return JSONResponse({"as": state["email"]})
 
 
@@ -112,8 +114,10 @@ async def main() -> None:
     settings = Settings(env="dev", allowed_hosts=["localhost", "127.0.0.1"], allowed_origins=[WEB_ORIGIN], entra_client_id=CLIENT_ID,
                         entra_client_secret=CLIENT_SECRET, entra_metadata_url=f"{ISSUER}/.well-known/openid-configuration",
                         auth_redirect_uri=f"{WEB_ORIGIN}/api/v1/auth/callback", session_secret=secrets.token_urlsafe(48))
+    app = create_app(settings)
+    state["app"] = app
     servers = [uvicorn.Server(uvicorn.Config(idp, host="127.0.0.1", port=IDP_PORT, log_level="warning")),
-               uvicorn.Server(uvicorn.Config(create_app(settings), host="127.0.0.1", port=API_PORT, log_level="warning", access_log=False))]
+               uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=API_PORT, log_level="warning", access_log=False))]
     print(f"stub IdP http://127.0.0.1:{IDP_PORT}  |  API http://127.0.0.1:{API_PORT}  |  sign in as alice@example.test / admin@example.test")
     await asyncio.gather(*(s.serve() for s in servers))
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api.schemas.dashboard import (
     AttentionItem, AttentionResponse, DashboardResponse, DashEvent, DashHolding, DashPrediction, DiscoveredSignal, HealthCheck,
-    HealthProfile, HealthResponse, HealthScope, LastRun, RiskFlag, ValidationHorizon,
+    HealthProfile, HealthCardResponse, HealthScope, LastRun, RiskFlag, ValidationHorizon,
 )
 from api.security.deps import make_ctx_dep
 from portfolio_agent.services import health_service
@@ -53,13 +53,13 @@ def attention(limit: int = Query(3, ge=1, le=10), ctx: RequestContext = Depends(
     return AttentionResponse(items=[AttentionItem(ticker=i["ticker"], title=i["title"], query=i["query"]) for i in items])
 
 
-@router.get("/health-card", response_model=HealthResponse)
-def health_card(ctx: RequestContext = Depends(ctx_dep)) -> HealthResponse:
+@router.get("/health-card", response_model=HealthCardResponse)
+def health_card(ctx: RequestContext = Depends(ctx_dep)) -> HealthCardResponse:
     v = health_service.get_health_view(ctx, take_snapshot=False)      # a GET must not write (inventory finding 16)
     p = v["payload"]
     scopes = [HealthScope(scope=k, label=s["label"], total_value=s.get("total_value"), counts=s.get("counts") or {},
                           checks=[HealthCheck(key=ck, title=c["title"], status=c["status"], summary=c["summary"],
                                               reason_codes=c.get("reason_codes", [])) for ck, c in s["checks"].items()])
               for k, s in p["scopes"].items()]
-    return HealthResponse(as_of=p["as_of"], profile=HealthProfile(**{k: (p.get("profile") or {}).get(k) for k in HealthProfile.model_fields}), health_version=p.get("health_version"),
+    return HealthCardResponse(as_of=p["as_of"], profile=HealthProfile(**{k: (p.get("profile") or {}).get(k) for k in HealthProfile.model_fields}), health_version=p.get("health_version"),
                           last_snapshot_date=v.get("last_date"), scopes=scopes)
