@@ -5,7 +5,8 @@ WORKDIR /app
 # Runtime deps only: the Streamlit UI is not part of this image.
 COPY requirements.txt requirements-api.txt ./
 RUN grep -viE '^streamlit' requirements.txt > /tmp/requirements.runtime.txt \
- && pip install -r /tmp/requirements.runtime.txt -r requirements-api.txt
+ && pip install -r /tmp/requirements.runtime.txt \
+ && pip install -r requirements-api.txt
 COPY portfolio_agent ./portfolio_agent
 COPY api ./api
 COPY deploy/healthcheck.py ./deploy/healthcheck.py

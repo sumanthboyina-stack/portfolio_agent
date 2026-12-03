@@ -1,0 +1,7 @@
+# Extends the default ruleset. Only deliberate test fixtures are allow-listed: the log-redaction tests need secret-shaped strings to prove they are redacted.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test fixtures that exist to be redacted"
+paths = ['''tests_api/test_logging_filter\.py''', '''tests_api/test_public\.py''']

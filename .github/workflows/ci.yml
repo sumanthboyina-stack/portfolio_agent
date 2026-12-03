@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip }
-      - run: pip install -r requirements.txt -r requirements-api.txt
+      - run: pip install -r requirements.txt && pip install -r requirements-api.txt   # two steps: google-adk declares starlette<1, the API pins 1.x (docs/security-debt.md)
       - run: pytest -q                  # core suite
       - run: pytest tests_api -q        # API suite: authz matrix, CSRF, two-owner, rate-limit, redaction, OpenAPI drift
 
@@ -44,7 +44,7 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web-react/package-lock.json }
-      - run: pip install -r requirements.txt -r requirements-api.txt
+      - run: pip install -r requirements.txt && pip install -r requirements-api.txt   # two steps: google-adk declares starlette<1, the API pins 1.x (docs/security-debt.md)
       - run: npm ci
         working-directory: web-react
       - run: PYTHON=python npm run gen:api
@@ -60,7 +60,7 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web-react/package-lock.json }
-      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt -r requirements-api.txt   # playwright.config starts ../.venv/bin/python
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt && .venv/bin/pip install -q -r requirements-api.txt   # playwright.config starts ../.venv/bin/python
       - run: npm ci
         working-directory: web-react
       - run: npx playwright install --with-deps chromium
@@ -114,7 +114,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip }
-      - run: pip install -r requirements.txt -r requirements-api.txt
+      - run: pip install -r requirements.txt && pip install -r requirements-api.txt   # two steps: google-adk declares starlette<1, the API pins 1.x (docs/security-debt.md)
       - name: start the dev stack
         run: |
           ENV=dev WEB_ORIGIN=http://localhost:5173 python scripts/dev_stack.py > /tmp/dev_stack.log 2>&1 &
