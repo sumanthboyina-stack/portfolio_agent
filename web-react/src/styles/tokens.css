@@ -1,0 +1,43 @@
+/* Design tokens ported from web/styles.py (colour tokens, REC / PRED colours, radii, typography). Colour meanings stay identical. */
+:root {
+  --primary: #2563eb;
+  --primary-light: #eff6ff;
+  --primary-dark: #1d4ed8;
+  --success: #059669;
+  --success-light: #ecfdf5;
+  --warning: #d97706;
+  --warning-light: #fffbeb;
+  --danger: #dc2626;
+  --danger-light: #fef2f2;
+  --purple: #7c3aed;
+  --purple-light: #f5f3ff;
+  --neutral: #6b7280;
+  --neutral-light: #f9fafb;
+  --page-bg: #ffffff;
+  --card-bg: #ffffff;
+  --border: #e5e7eb;
+  --border-soft: #f3f4f6;
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  --text-muted: #9ca3af;
+  --sidebar-bg: #111827;
+
+  /* recommendation colours (REC_STYLES) */
+  --rec-strong-buy: #059669;
+  --rec-strong-buy-bg: #ecfdf5;
+  --rec-buy: #16a34a;
+  --rec-buy-bg: #f0fdf4;
+  --rec-hold: #d97706;
+  --rec-hold-bg: #fffbeb;
+  --rec-sell: #dc2626;
+  --rec-sell-bg: #fef2f2;
+  --rec-strong-sell: #b91c1c;
+  --rec-strong-sell-bg: #fee2e2;
+
+  --radius-sm: 7px;
+  --radius: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  --font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
