@@ -15,8 +15,8 @@ from portfolio_agent.services.context import RequestContext, _mint_identity_for_
 from portfolio_agent.tools import holdings_db as repo
 from portfolio_agent.tools import ledger_db as ldb
 from tests.test_ledger_fidelity_import import FIDELITY, TODAY
-from web.data import ledger as ld
-from web.data.portfolio import summarize_holdings
+from portfolio_agent.services.views import ledger_view as ld
+from portfolio_agent.services.views.portfolio_view import summarize_holdings
 
 ME = local_context("test")
 day = lambda back=0: (TODAY - timedelta(days=back)).isoformat()      # the ledger's own pinned "today", never the real clock

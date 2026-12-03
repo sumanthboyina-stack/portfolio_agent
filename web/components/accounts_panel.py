@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from web.styles import section_title, material, fmt_money, icon_html, SUCCESS, section_tile
-from web.data.portfolio import group_holdings_by_account, account_id, masked_account_number
+from portfolio_agent.services.views.portfolio_view import group_holdings_by_account, account_id, masked_account_number
 from web.components.holdings_import import (
     render_import_flow, render_add_position_form, render_add_cit_form, render_manual_breakdown_form, confirm_remove, broker_label, esc,
     bump_holdings_version,

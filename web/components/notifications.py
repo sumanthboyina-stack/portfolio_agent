@@ -2,7 +2,7 @@
 Notifications UI — the person's Notifications section of the Profile page, and the administrator's notification settings.
 
 Layout only. Every rule — what may be edited, what each cell means, who may see what, what is validated — lives in
-web.data.notifications (shaping) and portfolio_agent.services.notification_service (the only writer, audited, owner-scoped,
+portfolio_agent.services.views.notifications_view (shaping) and portfolio_agent.services.notification_service (the only writer, audited, owner-scoped,
 admin-checked server-side). Nothing here decides who is notified or sends anything; "Send test" asks the service, which
 sends directly and tells the person plainly whether it worked.
 
@@ -24,7 +24,7 @@ from portfolio_agent.services.investor_service import NotAdmin
 from portfolio_agent.tools import notification_contacts_db as cdb
 from portfolio_agent.tools import notification_settings_db as sdb
 from portfolio_agent.tools.investor_settings_db import SettingsVersionConflict
-from web.data import notifications as nd
+from portfolio_agent.services.views import notifications_view as nd
 from web.styles import NEUTRAL, NEUTRAL_LIGHT, PRIMARY, SUCCESS, SUCCESS_LIGHT, WARNING, WARNING_LIGHT, badge_html, material, section_tile
 
 _TONE = {"success": (SUCCESS, SUCCESS_LIGHT), "warning": (WARNING, WARNING_LIGHT), "neutral": (NEUTRAL, NEUTRAL_LIGHT)}

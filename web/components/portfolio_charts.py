@@ -242,7 +242,7 @@ def build_portfolio_trend_chart(series: dict, index_pct: dict[str, dict[str, flo
 
 def build_sector_pie(breakdown: dict, max_slices: int = 7) -> go.Figure:
     """
-    Donut of value by sector from web.data.portfolio.sector_breakdown(). Sectors
+    Donut of value by sector from portfolio_agent.services.views.portfolio_view.sector_breakdown(). Sectors
     beyond *max_slices* fold into a neutral "Other" so no more than eight hues
     carry meaning; slices of 3%+ are direct-labelled with their share, and the
     caller shows the same numbers as a table beside it.

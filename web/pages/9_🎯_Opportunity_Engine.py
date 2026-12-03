@@ -19,7 +19,7 @@ from web.styles import (
     inject_global_css, page_header, section_title, top_nav, card, material, icon_html,
     badge_html, ticker_label, score_color, SUCCESS, WARNING, NEUTRAL, PRIMARY, PRIMARY_LIGHT,
 )
-from web.data.watchlist import load_watchlist_tickers, add_tickers
+from portfolio_agent.services.views.watchlist_view import load_watchlist_tickers, add_tickers
 from portfolio_agent.services.views.predictions_view import _load_predictions
 from web.components.predictions_cards import render_action_items, render_all_predictions, render_drill_down
 from portfolio_agent.tools.opportunity_engine import (

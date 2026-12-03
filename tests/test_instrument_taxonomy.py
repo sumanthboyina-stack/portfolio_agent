@@ -477,7 +477,7 @@ def test_classifier_never_looks_up_a_cit(monkeypatch):
 # ── Web data helpers & the backfill script ────────────────────────────────────
 
 def test_portfolio_table_rows_and_label_breakdown_carry_the_taxonomy(monkeypatch):
-    from web.data.portfolio import holdings_table_rows, label_breakdown
+    from portfolio_agent.services.views.portfolio_view import holdings_table_rows, label_breakdown
     seed_holding(_pos("SPY", 10, current_price=500.0, current_value=5000.0), "fidelity", "2026-09-01")
     seed_holding(_pos("AAPL", 10, current_price=200.0, current_value=2000.0), "fidelity", "2026-09-01")
     _fake_lookup(monkeypatch, {"SPY": SPY, "AAPL": AAPL})
@@ -551,7 +551,7 @@ def _portfolio_page():
     sys.path.insert(0, str(root))
     import streamlit as st
     import web.auth as auth
-    import web.data.portfolio as wp
+    import portfolio_agent.services.views.portfolio_view as wp
     import web.styles as styles
     from portfolio_agent.services.context import local_context
     styles.top_nav = lambda *a, **k: None

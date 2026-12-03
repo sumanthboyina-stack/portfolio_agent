@@ -29,7 +29,7 @@ from portfolio_agent.tools import holdings_db as repo
 from portfolio_agent.tools import notification_contacts_db as cdb
 from portfolio_agent.tools import notification_outbox_db as obx
 from portfolio_agent.tools import notification_settings_db as sdb
-from web.data import notifications as nd
+from portfolio_agent.services.views import notifications_view as nd
 
 ROOT = Path(__file__).resolve().parents[1]
 ME = local_context("test")

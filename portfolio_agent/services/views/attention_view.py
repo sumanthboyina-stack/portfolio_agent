@@ -18,6 +18,9 @@ from datetime import datetime, timedelta
 from portfolio_agent.tools.prediction_db import not_challenger_sql as _not_challenger_sql
 
 from portfolio_agent.tools.db import db_conn
+from portfolio_agent.tools.prediction_db import SHARED_SCOPES as _SHARED, scope_clause as _scope_clause
+
+_SC, _SP = _scope_clause(_SHARED)   # shared forecasts only: never another owner's private chat forecast
 
 
 def get_critical_nudge_items(owner: str, limit: int = 3) -> list[dict]:
@@ -54,9 +57,9 @@ def get_critical_nudge_items(owner: str, limit: int = 3) -> list[dict]:
                 SELECT p.ticker, p.recommendation, p.confidence
                 FROM predictions p
                 JOIN (SELECT ticker, MAX(created_at) dt FROM predictions
-                      WHERE ticker IN ({ph}) AND {_not_challenger_sql()} GROUP BY ticker) x
-                  ON p.ticker=x.ticker AND p.created_at=x.dt AND {_not_challenger_sql("p")}
-            """, list(hset)).fetchall()
+                      WHERE ticker IN ({ph}) AND {_not_challenger_sql()} AND {_SC} GROUP BY ticker) x
+                  ON p.ticker=x.ticker AND p.created_at=x.dt AND {_not_challenger_sql("p")} AND p.{_SC}
+            """, [*hset, *_SP, *_SP]).fetchall()
         }
 
         ago48 = (datetime.now() - timedelta(hours=48)).isoformat()

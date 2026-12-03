@@ -12,8 +12,13 @@ from datetime import datetime, timedelta
 from portfolio_agent.tools import db as _dbmod
 from portfolio_agent.tools.prediction_db import (
     LATEST_EDGES_ONLY as _LATEST_EDGES,
+    SHARED_SCOPES as _SHARED_SCOPES,
     not_challenger_sql as _not_challenger_sql,
+    scope_clause as _scope_clause,
 )
+
+# The dashboard shows the shared forecast only: another owner's private chat forecast must never surface here.
+_SC, _SP = _scope_clause(_SHARED_SCOPES)
 
 
 def load_dashboard(owner: str) -> dict:
@@ -108,9 +113,9 @@ def load_dashboard(owner: str) -> dict:
                 FROM predictions p
                 JOIN (
                     SELECT ticker, MAX(created_at) dt
-                    FROM predictions WHERE ticker IN ({ph}) AND {_not_challenger_sql()} GROUP BY ticker
-                ) x ON p.ticker=x.ticker AND p.created_at=x.dt AND {_not_challenger_sql("p")}
-            """, ht).fetchall()
+                    FROM predictions WHERE ticker IN ({ph}) AND {_not_challenger_sql()} AND {_SC} GROUP BY ticker
+                ) x ON p.ticker=x.ticker AND p.created_at=x.dt AND {_not_challenger_sql("p")} AND p.{_SC}
+            """, [*ht, *_SP, *_SP]).fetchall()
             d["hpreds"] = {r[0]: dict(r) for r in rows}
         else:
             d["hpreds"] = {}
@@ -121,9 +126,9 @@ def load_dashboard(owner: str) -> dict:
                 SELECT ticker, recommendation, previous_prediction, confidence,
                        composite_score, created_at, reasoning
                 FROM predictions
-                WHERE changed_from_previous=1 AND created_at>=? AND ticker IN ({ph}) AND {_not_challenger_sql()}
+                WHERE changed_from_previous=1 AND created_at>=? AND ticker IN ({ph}) AND {_not_challenger_sql()} AND {_SC}
                 ORDER BY created_at DESC LIMIT 10
-            """, [ago3d] + ht).fetchall()
+            """, [ago3d] + ht + list(_SP)).fetchall()
             d["rec_changes"] = [dict(r) for r in rows]
         else:
             d["rec_changes"] = []
@@ -152,13 +157,13 @@ def load_dashboard(owner: str) -> dict:
             rows = c.execute(f"""
                 SELECT p.ticker, p.recommendation, p.confidence, p.composite_score, p.created_at
                 FROM predictions p
-                JOIN (SELECT ticker, MAX(created_at) dt FROM predictions WHERE {_not_challenger_sql()} GROUP BY ticker) x
-                  ON p.ticker=x.ticker AND p.created_at=x.dt AND {_not_challenger_sql("p")}
+                JOIN (SELECT ticker, MAX(created_at) dt FROM predictions WHERE {_not_challenger_sql()} AND {_SC} GROUP BY ticker) x
+                  ON p.ticker=x.ticker AND p.created_at=x.dt AND {_not_challenger_sql("p")} AND p.{_SC}
                 WHERE p.ticker NOT IN ({ph})
                   AND p.recommendation IN ('BUY','STRONG_BUY') AND p.confidence>=7
                   AND (p.trigger_type IS NULL OR p.trigger_type != 'trending_opportunity')
                 ORDER BY p.composite_score DESC NULLS LAST LIMIT 5
-            """, ht).fetchall()
+            """, [*_SP, *_SP, *ht]).fetchall()
             d["wl_opps"] = [dict(r) for r in rows]
         else:
             d["wl_opps"] = []
@@ -185,8 +190,8 @@ def load_dashboard(owner: str) -> dict:
     # ── Newly promoted screener candidates (today's Discovered signals) ────────
     try:
         from portfolio_agent.tools.universe_db import get_latest_signal_date, get_signals
-        from portfolio_agent.tools.watchlist_db import load_watchlist_tickers
-        wl_tickers = set(load_watchlist_tickers())
+        from portfolio_agent.tools.watchlist_db import list_tickers_by_owner
+        wl_tickers = set(list_tickers_by_owner(owner))      # this owner's own watchlist, not every owner's
         latest_sig_date = get_latest_signal_date()
         if latest_sig_date:
             sigs = get_signals(latest_sig_date, min_score=2)

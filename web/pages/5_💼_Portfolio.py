@@ -37,13 +37,13 @@ from web.styles import (
     SUCCESS, WARNING, DANGER, PRIMARY, NEUTRAL,
     SUCCESS_LIGHT, WARNING_LIGHT, PRIMARY_LIGHT,
 )
-from web.data.portfolio import (
+from portfolio_agent.services.views.portfolio_view import (
     group_holdings_by_account, account_id, scope_holdings, summarize_holdings, holdings_table_rows,    is_fund, sector_breakdown, label_breakdown, UNKNOWN_SECTOR,
 )
 from portfolio_agent.services.views.predictions_view import research_version
 from portfolio_agent.services.views.performance_view import benchmark_returns, build_trend_series
-from web.data.ledger import transactions_view
-from web.data.watchlist import (
+from portfolio_agent.services.views.ledger_view import transactions_view
+from portfolio_agent.services.views.watchlist_view import (
     load_watchlist_tickers, watchlist_db_status,
     add_tickers as wl_add_tickers, remove_tickers as wl_remove_tickers,
 )

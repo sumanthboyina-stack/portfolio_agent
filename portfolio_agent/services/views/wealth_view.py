@@ -9,8 +9,8 @@ from portfolio_agent.services.account_service import (
 )
 from portfolio_agent.services.context import RequestContext
 from portfolio_agent.services.investor_service import list_goals
-from web.data.ledger import transactions_view
-from web.data.portfolio import masked_account_number
+from portfolio_agent.services.views.ledger_view import transactions_view
+from portfolio_agent.services.views.portfolio_view import masked_account_number
 
 
 def build_wealth_overview(

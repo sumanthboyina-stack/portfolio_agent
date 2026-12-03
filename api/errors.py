@@ -56,6 +56,13 @@ class BadRequest(ProblemException):
     type_ = "urn:apex:problem:bad-request"
 
 
+class NotFoundProblem(ProblemException):
+    """Missing OR not yours: both look identical to the caller."""
+
+    status = 404
+    type_ = "urn:apex:problem:not-found"
+
+
 class ServiceUnavailable(ProblemException):
     status = 503
     type_ = "urn:apex:problem:unavailable"
@@ -83,6 +90,7 @@ def _rid(request: Request) -> str:
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    from portfolio_agent.services.account_service import NotAuthorized, NotFound
     from portfolio_agent.services.context import AuthenticationError
     from portfolio_agent.services.investor_service import NotAdmin
 
@@ -108,6 +116,12 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(NotAdmin)
     async def _not_admin(request: Request, exc: NotAdmin):
         return problem_response(403, detail="Administrator access required.", rid=_rid(request))
+
+    @app.exception_handler(NotFound)
+    @app.exception_handler(NotAuthorized)
+    async def _hidden(request: Request, exc: Exception):
+        # Requirement 10: a resource that is missing OR belongs to someone else is the same 404; never a 403 that confirms it exists.
+        return problem_response(404, detail="Not found.", rid=_rid(request))
 
     @app.exception_handler(PydanticValidationError)
     async def _internal_model_error(request: Request, exc: PydanticValidationError):

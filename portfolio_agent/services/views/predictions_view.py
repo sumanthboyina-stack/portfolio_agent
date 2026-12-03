@@ -144,8 +144,15 @@ def _personal_overlay(ctx, tickers: list[str]) -> dict[str, dict]:
     return overlay
 
 
-def _load_ticker_history(ticker: str) -> pd.DataFrame:
-    from portfolio_agent.tools.prediction_db import not_challenger_sql
+def _load_ticker_history(ticker: str, owner: str | None = None) -> pd.DataFrame:
+    """Prediction history for one ticker: shared rows plus *owner*'s OWN private forecasts, never anyone else's."""
+    from portfolio_agent.tools.prediction_db import SHARED_SCOPES, not_challenger_sql, scope_clause
+
+    _sc, _sp = scope_clause(SHARED_SCOPES)
+    where, params = _sc, list(_sp)
+    if owner:
+        where = f"({_sc} OR (scope = 'private' AND owner_scope = ?))"
+        params = [*_sp, f"user:{owner}"]
 
     with _conn() as conn:
         rows = conn.execute(
@@ -155,9 +162,9 @@ def _load_ticker_history(ticker: str) -> pd.DataFrame:
                       conviction_score, evaluation_status, outcome, actual_return,
                       start_price, created_at
                FROM predictions
-               WHERE ticker = ? AND as_of_date IS NOT NULL AND {not_challenger_sql()}
+               WHERE ticker = ? AND as_of_date IS NOT NULL AND {where} AND {not_challenger_sql()}
                ORDER BY as_of_date ASC, created_at ASC""",
-            (ticker,),
+            (ticker, *params),
         ).fetchall()
     return pd.DataFrame([dict(r) for r in rows])
 

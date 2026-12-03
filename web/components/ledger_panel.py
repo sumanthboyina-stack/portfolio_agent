@@ -18,7 +18,7 @@ import streamlit as st
 
 from portfolio_agent.services import ledger_service as led
 from portfolio_agent.services.account_service import LedgerManaged, NotAuthorized, NotFound, VersionConflict
-from web.data import ledger as ld
+from portfolio_agent.services.views import ledger_view as ld
 from web.styles import (DANGER, DANGER_LIGHT, PRIMARY, PRIMARY_LIGHT, SUCCESS, SUCCESS_LIGHT, WARNING, WARNING_LIGHT, badge_html, fmt_money,
                         material)
 

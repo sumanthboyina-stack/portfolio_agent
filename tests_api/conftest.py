@@ -14,6 +14,16 @@ import portfolio_agent.tools.db as db_module
 from api.main import create_app
 from api.settings import Settings
 from tests_api import idp as idp_mod
+# Re-use the core suite's autouse guards so no API test can reach yfinance / OpenFIGI / SEC / an LLM while seeding data.
+from tests.conftest import (  # noqa: F401  (imported for their autouse side effect)
+    _clear_apex_model_marks,
+    _no_live_atr_history,
+    _no_live_fund_lookups,
+    _no_live_identifier_or_sec_calls,
+    _no_live_instrument_lookups,
+    _no_live_llm_extraction,
+    _reset_shared_price_cache,
+)
 
 TEST_HOST = "testserver"
 ORIGIN = f"https://{TEST_HOST}"

@@ -19,7 +19,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from api.errors import ErrorBoundaryMiddleware, register_exception_handlers
-from api.routers import health
+from api.routers import dashboard, health, opportunities, portfolio, predictions, profile
 from api.routers.auth import create_auth_router
 from api.security.csrf import CsrfMiddleware
 from api.security.headers import SecurityHeadersMiddleware
@@ -76,4 +76,9 @@ def create_app(settings: Settings | None = None, *, oidc_transport: httpx.BaseTr
     register_rate_limit_handler(app)
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(create_auth_router(app.state.limiter), prefix=API_PREFIX)
+    app.include_router(portfolio.router, prefix=API_PREFIX)
+    app.include_router(dashboard.router, prefix=API_PREFIX)
+    app.include_router(predictions.router, prefix=API_PREFIX)
+    app.include_router(opportunities.router, prefix=API_PREFIX)
+    app.include_router(profile.router, prefix=API_PREFIX)
     return app

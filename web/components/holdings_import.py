@@ -26,7 +26,7 @@ sys.path.insert(0, str(_ROOT))
 
 from web.styles import material, fmt_money, SUCCESS, DANGER, WARNING
 from web.components.portfolio_cards import _fmt_shares
-from web.data.portfolio import _enrich_prices
+from portfolio_agent.services.views.portfolio_view import _enrich_prices
 from portfolio_agent.domain import ACCOUNT_TYPES, ASSET_CLASSES
 from portfolio_agent.services.account_service import (
     DuplicateAccount, DuplicatePosition, add_position, create_account, create_synthetic_instrument,

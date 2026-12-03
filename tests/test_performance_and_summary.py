@@ -8,7 +8,7 @@ from portfolio_agent.services.views.performance_view import (
     build_trend_series,
     normalize_index_series,
 )
-from web.data.portfolio import (
+from portfolio_agent.services.views.portfolio_view import (
     account_id,
     group_holdings_by_account,
     holdings_table_rows,

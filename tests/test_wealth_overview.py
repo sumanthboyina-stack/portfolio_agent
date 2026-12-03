@@ -1,4 +1,4 @@
-from web.data.wealth import build_wealth_overview
+from portfolio_agent.services.views.wealth_view import build_wealth_overview
 
 
 def test_overview_aggregates_tracked_assets_by_account_without_guessing_unknown_values():

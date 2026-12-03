@@ -1220,7 +1220,7 @@ def _strip_verdict_score_prefix(verdict: str) -> str:
     return re.sub(r"\(\d+(?:\.\d+)?/10\)\s*[—\-]?\s*", "", verdict or "").strip()
 
 
-def get_score_change_breakdown(ticker: str) -> Optional[dict]:
+def get_score_change_breakdown(ticker: str, owner: Optional[str] = None) -> Optional[dict]:
     """
     Day-over-day attribution of a ticker's composite_score change: for each of
     fundamentals/research/macro/news, how many composite-score points that
@@ -1236,15 +1236,21 @@ def get_score_change_breakdown(ticker: str) -> Optional[dict]:
     from portfolio_agent.tools.weight_engine import DEFAULT_BASE_WEIGHTS
 
     ticker = ticker.upper()
+    # Shared forecasts plus the caller's OWN private ones; another owner's private chat forecast never enters the attribution.
+    _sc, _sp = scope_clause(SHARED_SCOPES)
+    where, params = _sc, list(_sp)
+    if owner:
+        where = f"({_sc} OR (scope = 'private' AND owner_scope = ?))"
+        params = [*_sp, f"user:{owner}"]
     with _db() as c:
         rows = c.execute(
             f"""SELECT as_of_date, recommendation, composite_score,
                       fundamental_score, research_score, macro_score, news_score,
                       weight_regime, weights_used, panel_summary
                FROM predictions
-               WHERE ticker = ? AND as_of_date IS NOT NULL AND {not_challenger_sql()}
+               WHERE ticker = ? AND as_of_date IS NOT NULL AND {where} AND {not_challenger_sql()}
                ORDER BY as_of_date DESC, created_at DESC""",
-            [ticker],
+            [ticker, *params],
         ).fetchall()
 
     by_date: dict[str, dict] = {}

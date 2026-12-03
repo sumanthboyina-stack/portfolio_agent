@@ -11,9 +11,9 @@ from datetime import date
 import streamlit as st
 
 from web.components.portfolio_sections import go_to_section_button
-from web.data.portfolio import masked_account_number
-from web.data.ledger import activity_overview
-from web.data.wealth import load_wealth_overview
+from portfolio_agent.services.views.portfolio_view import masked_account_number
+from portfolio_agent.services.views.ledger_view import activity_overview
+from portfolio_agent.services.views.wealth_view import load_wealth_overview
 from web.styles import DANGER, PRIMARY, SUCCESS, fmt_money, section_title
 
 

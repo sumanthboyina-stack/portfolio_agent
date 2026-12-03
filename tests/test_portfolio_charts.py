@@ -5,7 +5,7 @@ from web.components.portfolio_charts import (
     MAX_SERIES, OTHER_COLOR, PALETTE, assign_colors, build_sector_pie, build_value_stack_chart, rank_by_latest_value,
 )
 from portfolio_agent.services.views.performance_view import build_trend_series
-from web.data.portfolio import FUND_SECTOR, UNKNOWN_SECTOR, is_fund, sector_breakdown
+from portfolio_agent.services.views.portfolio_view import FUND_SECTOR, UNKNOWN_SECTOR, is_fund, sector_breakdown
 
 
 def _rows(n_tickers: int, dates=("2026-09-01", "2026-09-02")) -> list[dict]:

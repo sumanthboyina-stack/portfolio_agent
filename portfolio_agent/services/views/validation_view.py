@@ -63,18 +63,15 @@ def _load_metric_series(
 
     seg_clause = ""
     seg_params: list = []
-    if segment == "My Tickers" and my_tickers:
-        ph = ",".join("?" * len(my_tickers))
-        seg_clause = f"AND ticker IN ({ph})"
-        seg_params = list(my_tickers)
-    elif segment == "Portfolio" and portfolio_tickers:
-        ph = ",".join("?" * len(portfolio_tickers))
-        seg_clause = f"AND ticker IN ({ph})"
-        seg_params = list(portfolio_tickers)
-    elif segment == "Watchlist" and watchlist_tickers:
-        ph = ",".join("?" * len(watchlist_tickers))
-        seg_clause = f"AND ticker IN ({ph})"
-        seg_params = list(watchlist_tickers)
+    # An owner-bound segment with NO tickers means "nothing of mine", never "no filter" (inventory finding 10:
+    # that used to return the whole shared book as if it were the viewer's own).
+    _owned = {"My Tickers": my_tickers, "Portfolio": list(portfolio_tickers or []), "Watchlist": list(watchlist_tickers or [])}
+    if segment in _owned:
+        if not _owned[segment]:
+            seg_clause = "AND 0"
+        else:
+            seg_clause = f"AND ticker IN ({','.join('?' * len(_owned[segment]))})"
+            seg_params = list(_owned[segment])
     elif segment == "New Opportunities":
         seg_clause = "AND trigger_type = 'trending_opportunity'"
 
@@ -162,6 +159,9 @@ def _compute_filtered_metrics(
     """
     if not _db_exists():
         return []
+    lookback = int(lookback)          # never interpolate caller text into SQL (inventory finding 11)
+    if not 1 <= lookback <= 3650:
+        raise ValueError("lookback out of range")
     model_clause = ""
     model_params: list = []
     if model_names:
@@ -173,29 +173,26 @@ def _compute_filtered_metrics(
 
     seg_clause = ""
     seg_params: list = []
-    if segment == "My Tickers" and my_tickers:
-        ph = ",".join("?" * len(my_tickers))
-        seg_clause = f"AND ticker IN ({ph})"
-        seg_params = list(my_tickers)
-    elif segment == "Portfolio" and portfolio_tickers:
-        ph = ",".join("?" * len(portfolio_tickers))
-        seg_clause = f"AND ticker IN ({ph})"
-        seg_params = list(portfolio_tickers)
-    elif segment == "Watchlist" and watchlist_tickers:
-        ph = ",".join("?" * len(watchlist_tickers))
-        seg_clause = f"AND ticker IN ({ph})"
-        seg_params = list(watchlist_tickers)
+    # An owner-bound segment with NO tickers means "nothing of mine", never "no filter" (inventory finding 10:
+    # that used to return the whole shared book as if it were the viewer's own).
+    _owned = {"My Tickers": my_tickers, "Portfolio": list(portfolio_tickers or []), "Watchlist": list(watchlist_tickers or [])}
+    if segment in _owned:
+        if not _owned[segment]:
+            seg_clause = "AND 0"
+        else:
+            seg_clause = f"AND ticker IN ({','.join('?' * len(_owned[segment]))})"
+            seg_params = list(_owned[segment])
     elif segment == "New Opportunities":
         seg_clause = "AND trigger_type = 'trending_opportunity'"
 
     _sc, _sp = scope_clause(LEGACY_REVIEW_SCOPES)
     _rc, _rp = role_clause(roles)
-    params: list = [lookback] + list(_sp) + list(_rp) + model_params + seg_params
+    params: list = [lookback, lookback] + list(_sp) + list(_rp) + model_params + seg_params
 
     sql = f"""
         SELECT
             horizon_days,
-            {lookback} AS lookback_days,
+            ? AS lookback_days,
             COUNT(*) AS num_predictions,
             AVG(CASE WHEN outcome IN
                 ('strong_correct','directionally_correct','flat_correct')

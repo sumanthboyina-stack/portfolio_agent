@@ -32,3 +32,25 @@ Full detail and file references: [api-inventory.md](api-inventory.md#cross-cutti
 | A user disabled mid-session keeps non-admin API access for up to 300 s (admin routes are cut immediately: `is_admin_owner` checks `enabled` per call) | This is the specified re-check window | accepted by design |
 | Entra `email` claim only (no `preferred_username` fallback), exactly like `web/auth.py` | Parity: binding an account by a mutable claim would be weaker | none needed |
 | `joserfc` instead of `authlib.jose` for JWT validation | `authlib.jose` is deprecated upstream; `joserfc` is Authlib's own successor and already installed with it | none needed (pinned) |
+
+## Phase 3 - read endpoints (2026-12-02)
+
+Fixed while building the endpoints (each has a two-owner or repro test in tests_api/):
+- Inventory 10: `validation_view._compute_filtered_metrics` treated an empty ticker list as "no filter" (an owner with no book saw the whole
+  shared book as "My Portfolio"). It is now `AND 0`.
+- Inventory 11: `lookback` was interpolated into SQL text. It is an int, range-checked, and a bound parameter.
+- Inventory 16: `/health-card` calls `get_health_view(take_snapshot=False)`. A GET never writes.
+- Inventory 19: the predictions list returns an empty page for an empty table (the Streamlit page still crashes; strict xfail stays until Phase 9).
+- Prediction drill-down scope gap: `_load_ticker_history` and `get_score_change_breakdown` now take `owner` and return shared rows plus that
+  owner's OWN private forecasts only. `dashboard_view` and `attention_view` queries are shared-scope only.
+- Dashboard "Discovered signals" excluded tickers on EVERY owner's watchlist; it now uses the viewer's own.
+- Opportunity ranking is per viewer (`get_daily_opportunities(holdings=<own book>)`) with `compliance_label` (moved to core:
+  services/views/compliance_label.py; engine_tools re-imports it).
+
+Deferred (nothing here is reachable through the API yet):
+- `/dashboard` is DB-only. The queue builder, fired feed, live macro strip and trending-opportunity fetch (web/app.py `_build_queue`,
+  `_build_fired_feed`, `_macro`) move to core with the Phase 9 dashboard port; macro will be a separate cached public-data endpoint.
+- `/performance` (benchmark network calls) and the ledger GETs: Phase 4 / 9.
+- Push-setup (the ntfy topic is a secret) is not on any GET; it arrives as an explicit POST in Phase 4.
+- Profile has no row version yet, so no ETag until Phase 4 adds it with the write endpoints.
+- Still open from the inventory: Streamlit watchlist writes use LOCAL_OWNER; import preview `build_plan` without `context=`.

@@ -11,7 +11,7 @@ from portfolio_agent.services import account_service as accts
 from portfolio_agent.services import ledger_service as led
 from portfolio_agent.services.context import RequestContext, _mint_identity_for_tests, local_context
 from portfolio_agent.tools import holdings_db as repo
-from web.data import ledger as ld
+from portfolio_agent.services.views import ledger_view as ld
 
 ME = local_context("test")
 day = lambda back=0: (date.today() - timedelta(days=back)).isoformat()
@@ -291,6 +291,6 @@ def test_the_accounts_panel_has_the_ledger_tile_and_the_panel_never_touches_the_
     page = (P(__file__).resolve().parents[1] / "web" / "components" / "accounts_panel.py").read_text()
     assert "Transactions & ledger" in page and "render_ledger_panel" in page
     panel = (P(__file__).resolve().parents[1] / "web" / "components" / "ledger_panel.py").read_text()
-    data = (P(__file__).resolve().parents[1] / "web" / "data" / "ledger.py").read_text()
+    data = (P(__file__).resolve().parents[1] / "portfolio_agent" / "services" / "views" / "ledger_view.py").read_text()
     for src in (panel, data):
         assert "sqlite3" not in src and "unit_of_work" not in src and "holdings_db" not in src and "ledger_db" not in src

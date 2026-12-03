@@ -11,13 +11,6 @@ Contains:
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT))
-
-
 def _enrich_prices(holdings: list[dict], refresh: bool = False) -> list[dict]:
     """
     Fetch live prices for holdings missing current_price (or for all of them

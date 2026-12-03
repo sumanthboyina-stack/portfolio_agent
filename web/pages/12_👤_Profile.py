@@ -30,7 +30,7 @@ from portfolio_agent.tools.user_profile_db import get_user_profile_for, update_u
 from portfolio_agent.tools.portfolio_policy import get_effective_policy
 from web.components.investor_profile import render_investor_admin, render_investor_profile
 from web.components.notifications import render_notifications, render_notifications_admin
-from web.data import notifications as notif_data
+from portfolio_agent.services.views import notifications_view as notif_data
 from web.auth import current_context, current_user, require_login
 
 st.set_page_config(
