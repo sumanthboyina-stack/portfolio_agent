@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from portfolio_agent.tools import db as _dbmod
+from portfolio_agent.tools.prediction_db import SHARED_SCOPES, scope_clause
 from portfolio_agent.tools.db import db_conn
 
 MODEL_TIERS = ("All models", "Higher reasoning", "Lower reasoning")
@@ -136,18 +137,20 @@ def research_rows(date_from: str, date_to: str) -> list[dict]:
 
 
 def prediction_rows(date_from: str, date_to: str) -> list[dict]:
+    """Shared forecasts only: an owner's private chat forecast is never part of the pipeline-data viewer."""
+    sc, sp = scope_clause(SHARED_SCOPES)
     with db_conn() as c:
         rows = c.execute(
-            """SELECT as_of_date, ticker, created_at, prediction, recommendation,
+            f"""SELECT as_of_date, ticker, created_at, prediction, recommendation,
                        confidence, composite_score,
                        fundamental_score, research_score, macro_score, news_score,
                        horizon_days, trigger_type, trigger_event_id,
                        reasoning, panel_summary,
                        changed_from_previous, previous_prediction, model_name
                FROM predictions
-               WHERE DATE(as_of_date) BETWEEN ? AND ?
+               WHERE DATE(as_of_date) BETWEEN ? AND ? AND {sc}
                ORDER BY composite_score DESC NULLS LAST, ticker""",
-            [date_from, date_to],
+            [date_from, date_to, *sp],
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -169,6 +172,7 @@ def holdings_rows(date_from: str, date_to: str) -> list[dict]:
 
 def evaluated_prediction_rows(date_from: str, date_to: str, tier: str = "All models") -> list[dict]:
     tier_sql, tier_params = _tier_sql(tier)
+    sc, sp = scope_clause(SHARED_SCOPES)
     with db_conn() as c:
         rows = c.execute(
             f"""SELECT DATE(evaluated_at) as validated_at,
@@ -187,9 +191,9 @@ def evaluated_prediction_rows(date_from: str, date_to: str, tier: str = "All mod
                FROM predictions
                WHERE evaluation_status = 'evaluated'
                  AND DATE(as_of_date) BETWEEN ? AND ?
-                 AND {tier_sql}
+                 AND {tier_sql} AND {sc}
                ORDER BY as_of_date DESC, ticker""",
-            [date_from, date_to] + tier_params,
+            [date_from, date_to] + tier_params + list(sp),
         ).fetchall()
     return [dict(r) for r in rows]
 

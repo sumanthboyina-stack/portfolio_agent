@@ -49,6 +49,19 @@ def make_ctx_dep(source: str) -> Callable[..., RequestContext]:
 get_ctx = make_ctx_dep("api")
 
 
+def make_admin_dep(source: str) -> Callable[..., RequestContext]:
+    """Like make_ctx_dep, but only an enabled administrator gets through (NotAdmin -> 403 problem+json). A non-admin learns nothing else."""
+    base = make_ctx_dep(source)
+
+    def _dep(ctx: RequestContext = Depends(base)) -> RequestContext:
+        from portfolio_agent.services.investor_service import require_admin
+
+        require_admin(ctx)
+        return ctx
+
+    return _dep
+
+
 def require_admin_dep(ctx: RequestContext = Depends(get_ctx)) -> RequestContext:
     from portfolio_agent.services.investor_service import require_admin
 
@@ -56,4 +69,4 @@ def require_admin_dep(ctx: RequestContext = Depends(get_ctx)) -> RequestContext:
     return ctx
 
 
-__all__ = ["AuthenticationError", "get_ctx", "get_session", "make_ctx_dep", "require_admin_dep"]
+__all__ = ["AuthenticationError", "get_ctx", "make_admin_dep", "get_session", "make_ctx_dep", "require_admin_dep"]

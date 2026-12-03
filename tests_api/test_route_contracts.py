@@ -3,6 +3,7 @@ paginate when it can return an unbounded list."""
 from __future__ import annotations
 
 from fastapi.routing import APIRoute
+from sse_starlette.sse import EventSourceResponse
 
 PUBLIC_PREFIXES = ("/api/v1/auth/", "/api/v1/health", "/api/v1/public/")
 
@@ -26,6 +27,8 @@ def _models(m):
 def test_every_route_has_a_strict_response_model(app):
     for r in _routes(app):
         if r.path.startswith(PUBLIC_PREFIXES) or r.path.endswith("/auth/login"):
+            continue
+        if r.response_class is EventSourceResponse:   # an SSE stream has no JSON body model; its events are fixed strings
             continue
         assert r.response_model is not None, r.path
         for m in _models(r.response_model):

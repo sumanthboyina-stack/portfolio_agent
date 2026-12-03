@@ -281,7 +281,7 @@ def test_api_models_forbid_extra_fields():
 def test_every_declared_route_has_a_response_model(app):
     for r in app.routes:
         if getattr(r, "path", "").startswith("/api/v1/") and getattr(r, "methods", None):
-            if r.response_class is RedirectResponse:   # login / callback answer with a 302, not a body
+            if getattr(r, "response_class", None) is RedirectResponse or getattr(getattr(r, "response_class", None), "__name__", "") == "EventSourceResponse":   # 302 / SSE: no body model
                 continue
             assert r.response_model is not None, r.path
 

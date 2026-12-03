@@ -304,18 +304,13 @@ def _load_evaluated_predictions_df(
         clauses.append(f"model_name IN ({ph})")
         params.extend(model_names)
 
-    if segment == "My Tickers" and my_tickers:
-        ph = ",".join("?" * len(my_tickers))
-        clauses.append(f"ticker IN ({ph})")
-        params.extend(my_tickers)
-    elif segment == "Portfolio" and portfolio_tickers:
-        ph = ",".join("?" * len(portfolio_tickers))
-        clauses.append(f"ticker IN ({ph})")
-        params.extend(portfolio_tickers)
-    elif segment == "Watchlist" and watchlist_tickers:
-        ph = ",".join("?" * len(watchlist_tickers))
-        clauses.append(f"ticker IN ({ph})")
-        params.extend(watchlist_tickers)
+    _owned = {"My Tickers": my_tickers, "Portfolio": list(portfolio_tickers or []), "Watchlist": list(watchlist_tickers or [])}
+    if segment in _owned:                       # an owner-bound segment with no tickers is EMPTY, never "no filter" (finding 10)
+        if not _owned[segment]:
+            clauses.append("0")
+        else:
+            clauses.append(f"ticker IN ({','.join('?' * len(_owned[segment]))})")
+            params.extend(_owned[segment])
     elif segment == "New Opportunities":
         clauses.append("trigger_type = 'trending_opportunity'")
 

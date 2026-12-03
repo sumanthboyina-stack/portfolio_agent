@@ -41,10 +41,10 @@ def init_shared_schema() -> None:
     """Create the pipeline-owned tables the read views query (a fresh test DB has none; production always does).
     pipeline_runs is created by hand: progress_tracker binds its DB path at import, i.e. the REAL data/portfolio.db."""
     from portfolio_agent.events import db as events_db
-    from portfolio_agent.tools import prediction_db, universe_db
+    from portfolio_agent.tools import fundamentals_db, news_db, prediction_db, research_db, universe_db
     from portfolio_agent.tools.db import db_conn
 
-    for mod in (prediction_db, events_db, universe_db):
+    for mod in (prediction_db, events_db, universe_db, fundamentals_db, news_db, research_db):
         with mod._db():
             pass
     with db_conn() as c:

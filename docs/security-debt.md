@@ -84,3 +84,13 @@ Deferred, with the reason:
 - Profile `disclaimer_accepted_at`, switch-to-ledger / switch-to-snapshot / reconcile / rebuild: ported with the Portfolio page (Phase 9).
 - A per-user upload rate limit; the 10 MiB body cap and the 5-draft cap bound abuse for now.
 - Holdings import of Excel/PDF calls the LLM parser (network); the commit uses the stored parsed rows, so preview and commit cannot differ.
+
+## Phase 5 - admin and worker (2026-12-03)
+- **Admin gate.** Every `/api/v1/admin/*` route depends on `make_admin_dep` (session + enabled + role=admin). `tests_api/test_admin_matrix.py` walks `app.routes` and asserts member -> 403, anonymous -> 401, and CSRF required on every admin write.
+- **Job kinds are an allow-list.** The request carries an enum VALUE; the runner builds a constant argv (`main.py` with fixed flags, or `python -m worker.func <kind>`), `shell=False`. No client string reaches a command line. One queued/running job at a time (409); trigger limit 5/hour/admin.
+- **Log tail.** The path comes from the job row only: name regex, resolved path must be a regular file directly under the logs dir, symlinks refused. SSE, 2 h cap, lines truncated at 4000 chars.
+- **Admin can attach an owner on invite.** `POST /admin/users` accepts an optional `owner`, i.e. an admin can bind an email to an existing owner's data (needed to claim LOCAL_OWNER data). Audited (email hashed). Accepted risk: admins are trusted with this.
+- **Database viewer** accepts a query NAME from a closed set plus validated dates/tier/limit; no client SQL. Predictions are shared-scope only. Holdings are exposed as COUNTS only; an admin cannot browse other owners' positions through the API.
+- **Unversioned admin write:** `PUT/DELETE /admin/pipeline-skip/{ticker}` (idempotent shared row, no If-Match), same class as the Phase 4 exceptions.
+- **Deferred:** Validation QA exposes models / rolling metrics / outcomes only; the other tabs are ported in Phase 9. `backfill-plans` / sims job kinds with `--since` deferred. Instrument classification override / synthetic-CIT creation not exposed (shared `instruments` table; needs a per-owner vs admin-only decision).
+- **Operations.** Jobs run in separate processes (pipeline state is process-global). `python -m worker.runner` must be running for queued jobs to start; `fail_orphans` marks dead-PID jobs failed.
