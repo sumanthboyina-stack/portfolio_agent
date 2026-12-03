@@ -22,6 +22,7 @@ from api.errors import ErrorBoundaryMiddleware, register_exception_handlers
 from api.routers import admin_data, dashboard, health, imports, ledger, opportunities, portfolio, portfolio_writes, predictions, profile, user_writes
 from api.routers.admin_jobs import create_admin_jobs_router
 from api.routers.auth import create_auth_router
+from api.routers.chat import create_chat_router
 from api.security.body_limit import BodyLimitMiddleware
 from api.security.csrf import CsrfMiddleware
 from api.security.headers import SecurityHeadersMiddleware
@@ -90,4 +91,5 @@ def create_app(settings: Settings | None = None, *, oidc_transport: httpx.BaseTr
     app.include_router(ledger.router, prefix=API_PREFIX)
     app.include_router(create_admin_jobs_router(app.state.limiter), prefix=API_PREFIX)
     app.include_router(admin_data.router, prefix=API_PREFIX)
+    app.include_router(create_chat_router(app.state.limiter), prefix=API_PREFIX)
     return app

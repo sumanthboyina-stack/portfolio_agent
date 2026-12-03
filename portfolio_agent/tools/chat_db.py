@@ -238,3 +238,45 @@ def get_session(ctx: RequestContext, session_id: str) -> Optional[dict]:
         raise NotAuthorized(f"{ctx.actor!r} may not access session {session_id}")
     d["tickers"] = json.loads(d.get("tickers") or "[]")
     return d
+
+
+# ── Caps and the daily LLM budget (API) ───────────────────────────────────────
+
+def count_sessions(ctx: RequestContext) -> int:
+    require_context(ctx)
+    with _db() as c:
+        return c.execute("SELECT COUNT(*) FROM chat_sessions WHERE owner=?", [ctx.actor]).fetchone()[0]
+
+
+def count_messages(ctx: RequestContext, session_id: str) -> int:
+    require_context(ctx)
+    with _db() as c:
+        _owned_session(c, ctx, session_id)
+        return c.execute("SELECT COUNT(*) FROM chat_messages WHERE session_id=?", [session_id]).fetchone()[0]
+
+
+def _usage_schema(conn: sqlite3.Connection) -> None:
+    conn.execute("""CREATE TABLE IF NOT EXISTS chat_usage (
+        owner TEXT NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (owner, day))""")
+
+
+def consume_budget(ctx: RequestContext, units: int, daily_limit: int, *, day: str) -> bool:
+    """Atomically spend `units` of ctx.actor's budget for `day` (UTC date string). False, spending nothing, when it would exceed the limit."""
+    require_context(ctx)
+    with _db() as c:
+        _usage_schema(c)
+        c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            row = c.execute("SELECT calls FROM chat_usage WHERE owner=? AND day=?", [ctx.actor, day]).fetchone()
+            used = row[0] if row else 0
+            if used + units > daily_limit:
+                c.rollback()
+                return False
+            c.execute("INSERT INTO chat_usage (owner, day, calls) VALUES (?,?,?) "
+                      "ON CONFLICT(owner, day) DO UPDATE SET calls = calls + excluded.calls", [ctx.actor, day, units])
+            c.commit()
+            return True
+        except Exception:
+            c.rollback()
+            raise

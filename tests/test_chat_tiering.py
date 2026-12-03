@@ -238,10 +238,10 @@ def test_when_every_flash_model_is_skipped_or_failing_the_turn_says_so(chat):
 
 
 def test_chat_mode_code_never_references_the_reasoning_chain():
-    for fn in (orch._run_chat_agent_thread, orch._synthesize_answer, orch._chat_round):
+    for fn in (orch.chat_agent_run, orch._synthesize_answer, orch._chat_round):
         src = inspect.getsource(fn)
         assert '"reasoning"' not in src and "'reasoning'" not in src, fn.__name__
-    assert '"reasoning"' in inspect.getsource(orch._run_apex_thread)                      # ...it is predict mode's
+    assert '"reasoning"' in inspect.getsource(orch.apex_run)                      # ...it is predict mode's
 
 
 def test_the_model_that_wrote_the_answer_is_reported_in_model_used(chat):

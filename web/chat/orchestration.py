@@ -280,139 +280,144 @@ async def _synthesize_answer(litellm, chain: list, query: str, history: list[dic
 
 # ── Conversational chat agent thread ─────────────────────────────────────────
 
+async def chat_agent_run(tickers: list[str], query: str, history: list[dict], q, owner: str | None = None, ctx=None) -> None:
+    """
+    The conversational agent as a coroutine: it pushes events to `q` (anything with .put) and returns when it has put "done".
+    Blocking tool calls run in a worker thread so the caller's event loop (the API) never stalls. owner / ctx come from the verified
+    session, never from the model.
+    """
+    from dotenv import load_dotenv
+    load_dotenv(_ROOT / ".env")
+    import litellm
+    from portfolio_agent._models import FAILOVER_CHAINS
+
+    from portfolio_agent.tools.apex_dual_run import _mark_if_out_of_credit, _models_to_skip
+    from portfolio_agent.tools.engine_settings_db import get_chat_synthesis_tier
+
+    chat_chain = FAILOVER_CHAINS.get("flash", [])
+    analyst_chain = FAILOVER_CHAINS.get("analyst", [])      # never the premium chain predict mode uses
+    tier = get_chat_synthesis_tier()
+    skip_flash = _models_to_skip(chat_chain)
+    turn_web = TurnWebState()          # URLs web_search returns this turn (across model failover): the only ones web_fetch may open
+    ticker_hint = (
+        f"[Tickers in question: {', '.join(tickers)}]\n\n" if tickers else ""
+    )
+    user_content = ticker_hint + query
+
+    messages = [{"role": "system", "content": _chat_system()}]
+    messages.extend(history)
+    messages.append({"role": "user", "content": user_content})
+
+    for model_id, provider, label in chat_chain:
+        if label in skip_flash:                           # out of credit a moment ago: do not pay for another failed call
+            continue
+        q.put(("info", f"{label} ({provider})"))
+        try:
+            budget = ToolBudget()
+            digests: list[dict] = []
+            tool_log: list[tuple] = []
+            needs_synthesis = False
+            for _round in range(budget.max_rounds):
+                offer = budget.offer_tools(_round)
+                # Once an engine / own-data tool has run and the analyst will write the answer, this model's draft is not shown.
+                hide_draft = needs_synthesis and tier == "analyst" and bool(analyst_chain)
+                msg = await _chat_round(litellm, model_id, messages, offer, q, emit=not hide_draft)
+
+                if msg.tool_calls:
+                    allowed = budget.take(len(msg.tool_calls)) if offer else 0
+                    tool_results = []
+                    for i, tc in enumerate(msg.tool_calls):
+                        fn_name = tc.function.name
+                        try:
+                            fn_args = json.loads(tc.function.arguments or "{}")
+                        except ValueError:
+                            fn_args = {}
+                        if i < allowed:
+                            q.put(("tool", f"{fn_name}({json.dumps(fn_args)})"))
+                            extra = {"ctx": ctx} if ctx is not None else {}
+                            if fn_name in ("web_search", "web_fetch"):
+                                extra["turn"] = turn_web
+                            result_str = await asyncio.to_thread(lambda: _execute_chat_tool(fn_name, fn_args, owner=owner, **extra))
+                            result_str = cap_tool_result(result_str)
+                            digests.append(digest_tool_result(fn_name, fn_args, result_str))
+                            tool_log.append((fn_name, fn_args, result_str))
+                            needs_synthesis = needs_synthesis or fn_name in SYNTHESIS_TRIGGER_TOOLS
+                            q.put(("result", f"{fn_name} → {result_str[:250]}"))
+                        else:
+                            result_str = json.dumps(BUDGET_NOTE)
+                            q.put(("warn", f"{fn_name} not run: tool budget for this turn is used up"))
+                        tool_results.append({
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "content": result_str,
+                        })
+                    messages.append({
+                        "role": "assistant",
+                        "content": msg.content or "",
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.function.name,
+                                    "arguments": tc.function.arguments,
+                                },
+                            }
+                            for tc in msg.tool_calls
+                        ],
+                    })
+                    messages.extend(tool_results)
+                else:
+                    text = msg.content or "_No response generated._"
+                    used = (label, provider)
+                    if needs_synthesis and tier == "analyst" and analyst_chain:
+                        done = await _synthesize_answer(litellm, analyst_chain, query, history, tickers, tool_log, q)
+                        if done is not None:
+                            text, used = done[0], (done[1], done[2])
+                        else:
+                            q.put(("warn", "The analyst models were not available, so this is the fast model's answer."))
+                    q.put(("text", text))
+                    if digests:
+                        q.put(("digests", digests))
+                    q.put(("model_used", used))
+                    q.put(("done", "chat"))
+                    return
+
+            q.put(("text", "_Agent did not produce a final answer within tool limits._"))
+            if digests:
+                q.put(("digests", digests))
+            q.put(("done", "chat"))
+            return
+
+        except Exception as exc:
+            from types import SimpleNamespace
+            _mark_if_out_of_credit(SimpleNamespace(error=f"{type(exc).__name__}: {exc}", succeeded=False, display_name=label))
+            if _is_apex_transient(exc) and (model_id, provider, label) != chat_chain[-1]:
+                q.put(("warn", f"{label} failed -- trying next model…"))
+                continue
+            q.put(("error", str(exc)))
+            q.put(("done", ""))
+            return
+
+    # every model was skipped (marked out of credit) or failed in a way that moved on: say so instead of ending silently
+    q.put(("error", "No chat model is available right now (the fast models are out of credit or unavailable). Try again shortly."))
+    q.put(("done", ""))
+
+
 def _run_chat_agent_thread(
     tickers: list[str], query: str, history: list[dict], q: Queue, owner: str | None = None, ctx=None
 ) -> None:
     """
-    LLM-orchestrated conversational agent with tool-calling.
-    Runs in a daemon thread; pushes events to *q*.
+    Streamlit entry point: runs chat_agent_run on a private event loop (the page calls this from a daemon thread).
 
     owner: the logged-in user (current_context("web:chat").actor) — passed
     through to portfolio-reading tools so a chat question about "my
     portfolio" never answers with another user's holdings.
     """
-    async def _inner():
-        from dotenv import load_dotenv
-        load_dotenv(_ROOT / ".env")
-        import litellm
-        from portfolio_agent._models import FAILOVER_CHAINS
-
-        from portfolio_agent.tools.apex_dual_run import _mark_if_out_of_credit, _models_to_skip
-        from portfolio_agent.tools.engine_settings_db import get_chat_synthesis_tier
-
-        chat_chain = FAILOVER_CHAINS.get("flash", [])
-        analyst_chain = FAILOVER_CHAINS.get("analyst", [])      # never the premium chain predict mode uses
-        tier = get_chat_synthesis_tier()
-        skip_flash = _models_to_skip(chat_chain)
-        turn_web = TurnWebState()          # URLs web_search returns this turn (across model failover): the only ones web_fetch may open
-        ticker_hint = (
-            f"[Tickers in question: {', '.join(tickers)}]\n\n" if tickers else ""
-        )
-        user_content = ticker_hint + query
-
-        messages = [{"role": "system", "content": _chat_system()}]
-        messages.extend(history)
-        messages.append({"role": "user", "content": user_content})
-
-        for model_id, provider, label in chat_chain:
-            if label in skip_flash:                           # out of credit a moment ago: do not pay for another failed call
-                continue
-            q.put(("info", f"{label} ({provider})"))
-            try:
-                budget = ToolBudget()
-                digests: list[dict] = []
-                tool_log: list[tuple] = []
-                needs_synthesis = False
-                for _round in range(budget.max_rounds):
-                    offer = budget.offer_tools(_round)
-                    # Once an engine / own-data tool has run and the analyst will write the answer, this model's draft is not shown.
-                    hide_draft = needs_synthesis and tier == "analyst" and bool(analyst_chain)
-                    msg = await _chat_round(litellm, model_id, messages, offer, q, emit=not hide_draft)
-
-                    if msg.tool_calls:
-                        allowed = budget.take(len(msg.tool_calls)) if offer else 0
-                        tool_results = []
-                        for i, tc in enumerate(msg.tool_calls):
-                            fn_name = tc.function.name
-                            try:
-                                fn_args = json.loads(tc.function.arguments or "{}")
-                            except ValueError:
-                                fn_args = {}
-                            if i < allowed:
-                                q.put(("tool", f"{fn_name}({json.dumps(fn_args)})"))
-                                extra = {"ctx": ctx} if ctx is not None else {}
-                                if fn_name in ("web_search", "web_fetch"):
-                                    extra["turn"] = turn_web
-                                result_str = _execute_chat_tool(fn_name, fn_args, owner=owner, **extra)
-                                result_str = cap_tool_result(result_str)
-                                digests.append(digest_tool_result(fn_name, fn_args, result_str))
-                                tool_log.append((fn_name, fn_args, result_str))
-                                needs_synthesis = needs_synthesis or fn_name in SYNTHESIS_TRIGGER_TOOLS
-                                q.put(("result", f"{fn_name} → {result_str[:250]}"))
-                            else:
-                                result_str = json.dumps(BUDGET_NOTE)
-                                q.put(("warn", f"{fn_name} not run: tool budget for this turn is used up"))
-                            tool_results.append({
-                                "role": "tool",
-                                "tool_call_id": tc.id,
-                                "content": result_str,
-                            })
-                        messages.append({
-                            "role": "assistant",
-                            "content": msg.content or "",
-                            "tool_calls": [
-                                {
-                                    "id": tc.id,
-                                    "type": "function",
-                                    "function": {
-                                        "name": tc.function.name,
-                                        "arguments": tc.function.arguments,
-                                    },
-                                }
-                                for tc in msg.tool_calls
-                            ],
-                        })
-                        messages.extend(tool_results)
-                    else:
-                        text = msg.content or "_No response generated._"
-                        used = (label, provider)
-                        if needs_synthesis and tier == "analyst" and analyst_chain:
-                            done = await _synthesize_answer(litellm, analyst_chain, query, history, tickers, tool_log, q)
-                            if done is not None:
-                                text, used = done[0], (done[1], done[2])
-                            else:
-                                q.put(("warn", "The analyst models were not available, so this is the fast model's answer."))
-                        q.put(("text", text))
-                        if digests:
-                            q.put(("digests", digests))
-                        q.put(("model_used", used))
-                        q.put(("done", "chat"))
-                        return
-
-                q.put(("text", "_Agent did not produce a final answer within tool limits._"))
-                if digests:
-                    q.put(("digests", digests))
-                q.put(("done", "chat"))
-                return
-
-            except Exception as exc:
-                from types import SimpleNamespace
-                _mark_if_out_of_credit(SimpleNamespace(error=f"{type(exc).__name__}: {exc}", succeeded=False, display_name=label))
-                if _is_apex_transient(exc) and (model_id, provider, label) != chat_chain[-1]:
-                    q.put(("warn", f"{label} failed -- trying next model…"))
-                    continue
-                q.put(("error", str(exc)))
-                q.put(("done", ""))
-                return
-
-        # every model was skipped (marked out of credit) or failed in a way that moved on: say so instead of ending silently
-        q.put(("error", "No chat model is available right now (the fast models are out of credit or unavailable). Try again shortly."))
-        q.put(("done", ""))
-
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
-        loop.run_until_complete(_inner())
+        loop.run_until_complete(chat_agent_run(tickers, query, history, q, owner, ctx))
     finally:
         loop.close()
 
@@ -493,7 +498,7 @@ async def _apex_direct_run(ticker: str, query: str, model_id: str, label: str,
     q.put(("info", f"Reasoning with {label} ({provider}) [no-tools]  [{chain_pos}]"))
     q.put(("tool", "get_full_analysis_context -- pre-fetching context…"))
 
-    ctx_json = get_full_analysis_context(ticker.upper())
+    ctx_json = await asyncio.to_thread(get_full_analysis_context, ticker.upper())
     q.put(("result", f"get_full_analysis_context → {str(ctx_json)[:200]}…"))
 
     try:
@@ -514,7 +519,7 @@ async def _apex_direct_run(ticker: str, query: str, model_id: str, label: str,
 
     from portfolio_agent.tools.prediction_db import get_scheduled_horizons as _get_horizons
     _today_date = date.today()
-    _sched_horizons = _get_horizons(_today_date) or [5]
+    _sched_horizons = await asyncio.to_thread(_get_horizons, _today_date) or [5]
     _hz_guidance = {
         5:  "5d  (~1 week)  -- focus on news flow, momentum, short-term catalysts",
         21: "21d (~1 month) -- focus on earnings drift, monthly themes, near catalysts",
@@ -609,39 +614,42 @@ End your response with EXACTLY this JSON block (no text after):
     return True
 
 
+async def apex_run(ticker: str, query: str, q, owner: str | None = None) -> None:
+    """The 4-analyst panel as a coroutine (events go to `q`; it ends with "done" or "error" + "done")."""
+    from dotenv import load_dotenv
+    load_dotenv(_ROOT / ".env")
+    from portfolio_agent._models import FAILOVER_CHAINS
+
+    reasoning_chain = FAILOVER_CHAINS.get("reasoning", [])
+
+    for i, (model_id, provider, label) in enumerate(reasoning_chain):
+        chain_pos = f"{i+1}/{len(reasoning_chain)}"
+        use_direct = (provider == "groq")
+        try:
+            if use_direct:
+                await _apex_direct_run(ticker, query, model_id, label,
+                                       provider, chain_pos, q)
+            else:
+                await _apex_adk_run(ticker, query, model_id, label,
+                                    provider, chain_pos, q, owner)
+            return
+
+        except Exception as exc:
+            if _is_apex_transient(exc) and i < len(reasoning_chain) - 1:
+                next_label = reasoning_chain[i + 1][2]
+                q.put(("warn", f"{label} failed -- falling back to {next_label}…"))
+                continue
+            q.put(("error", str(exc)))
+            q.put(("done", ""))
+            return
+
+
 def _run_apex_thread(ticker: str, query: str, q: Queue, owner: str | None = None) -> None:
-    async def _inner():
-        from dotenv import load_dotenv
-        load_dotenv(_ROOT / ".env")
-        from portfolio_agent._models import FAILOVER_CHAINS
-
-        reasoning_chain = FAILOVER_CHAINS.get("reasoning", [])
-
-        for i, (model_id, provider, label) in enumerate(reasoning_chain):
-            chain_pos = f"{i+1}/{len(reasoning_chain)}"
-            use_direct = (provider == "groq")
-            try:
-                if use_direct:
-                    await _apex_direct_run(ticker, query, model_id, label,
-                                           provider, chain_pos, q)
-                else:
-                    await _apex_adk_run(ticker, query, model_id, label,
-                                        provider, chain_pos, q, owner)
-                return
-
-            except Exception as exc:
-                if _is_apex_transient(exc) and i < len(reasoning_chain) - 1:
-                    next_label = reasoning_chain[i + 1][2]
-                    q.put(("warn", f"{label} failed -- falling back to {next_label}…"))
-                    continue
-                q.put(("error", str(exc)))
-                q.put(("done", ""))
-                return
-
+    """Streamlit entry point: apex_run on a private event loop."""
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
-        loop.run_until_complete(_inner())
+        loop.run_until_complete(apex_run(ticker, query, q, owner))
     finally:
         loop.close()
 
