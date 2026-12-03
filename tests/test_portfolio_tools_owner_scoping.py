@@ -2,7 +2,7 @@
 portfolio_tools.get_portfolio_holdings/get_portfolio_concentration — repro
 tests for the leak where the chat risk agent computed weight/concentration
 over every portfolio's combined holdings. tool_context.state["owner"] is set
-server-side (web/chat/orchestration.py's ADK create_session) and is never
+server-side (portfolio_agent/chat/orchestration.py's ADK create_session) and is never
 something the model can supply itself; a tool_context with no owner (batch
 jobs, the Valuation page) must keep the old single-portfolio behavior.
 """

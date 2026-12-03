@@ -162,7 +162,7 @@ Keep the existing log filename format (YYYYMMDD_HHMMSS_<kind>.log) so history st
 Done when: tests_api/test_admin_matrix.py iterates over app.routes and asserts that a member gets 403 on every /api/v1/admin/* route; job-kind injection and log path traversal are tested and rejected.
 Phase 6: Chat with streaming (requirements 22–25)
 GET/POST/DELETE /api/v1/chat/sessions, GET /chat/sessions/{id}/messages, and POST /chat/sessions/{id}/messages streaming SSE events plan | step | token | prediction | done | error.
-Replace the thread + Queue pattern in web/chat/orchestration.py with an async generator, using anyio.to_thread for blocking model calls. Session titles are auto-generated as today, and predictions are still auto-saved.
+Replace the thread + Queue pattern in portfolio_agent/chat/orchestration.py with an async generator, using anyio.to_thread for blocking model calls. Session titles are auto-generated as today, and predictions are still auto-saved.
 Done when: tests cover owner isolation of sessions, the read-only tool guarantee, message caps, the rate limit and the daily budget (429).
 Phase 7: Public endpoints
 POST /api/v1/public/access-requests (always 202 with an identical body); GET /api/v1/public/unsubscribe?token= → {valid}; POST /api/v1/public/unsubscribe → performs it. Support the RFC 8058 one-click POST and emit List-Unsubscribe-Post: List-Unsubscribe=One-Click from notification_senders.

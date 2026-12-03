@@ -11,7 +11,7 @@ generation path itself.
 
 ENTRYPOINT AUDIT (see report for the full writeup)
 ════════════════════════════════════════════════════
-  - web/chat/orchestration.py's APEX runners (_apex_direct_run/_apex_adk_run)
+  - portfolio_agent/chat/orchestration.py's APEX runners (_apex_direct_run/_apex_adk_run)
     do NOT invoke root_agent (confirmed in Phase 0's trace) and, before this
     phase, saved a private forecast with ZERO policy/clearance check — a
     restricted or blacked-out ticker's BUY recommendation would render

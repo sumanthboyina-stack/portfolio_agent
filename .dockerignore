@@ -1,0 +1,16 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+data/
+logs/
+.streamlit/secrets.toml
+.env
+**/node_modules
+web-react/dist
+web-react/test-results
+web-react/playwright-report
+openspec
+docs
+tests
+tests_api

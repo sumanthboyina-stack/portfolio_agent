@@ -1,5 +1,5 @@
 """
-Chat routing (web/chat/routing.py): personal / portfolio phrasing is always chat and never resolves a company name; predict needs
+Chat routing (portfolio_agent/chat/routing.py): personal / portfolio phrasing is always chat and never resolves a company name; predict needs
 an explicit predict phrase AND a ticker; message length never decides; broad and comparison questions are chat. The page calls the
 same function (checked at the source level below), so these are the page's decisions.
 """
@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from web.chat.orchestration import _classify_intent
-from web.chat.routing import PREDICT_PHRASE_RE, Route, is_personal, route_message, wants_prediction
+from portfolio_agent.chat.orchestration import _classify_intent
+from portfolio_agent.chat.routing import PREDICT_PHRASE_RE, Route, is_personal, route_message, wants_prediction
 
 PAGE = Path(__file__).resolve().parents[1] / "web" / "pages" / "4_🤖_Chat.py"
 

@@ -683,7 +683,7 @@ def test_new_health_columns_migrate_onto_an_existing_portfolio_settings_row():
 # ── Chat tool ─────────────────────────────────────────────────────────────────
 
 def test_chat_tool_is_owner_scoped_read_only_and_has_no_overall_score():
-    from web.chat.tools import _CHAT_TOOLS, _execute_chat_tool
+    from portfolio_agent.chat.tools import _CHAT_TOOLS, _execute_chat_tool
     assert "get_portfolio_health" in [t["function"]["name"] for t in _CHAT_TOOLS]
     other = _second_owner()
     mine, theirs = _account(), account_service.create_account(other, broker="manual", display_name="Theirs", account_type="TAXABLE")

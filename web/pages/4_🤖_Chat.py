@@ -38,13 +38,13 @@ from web.styles import (
     REC_STYLES, SUCCESS, WARNING, DANGER, PRIMARY, NEUTRAL, NEUTRAL_LIGHT,
     SUCCESS_LIGHT, WARNING_LIGHT, DANGER_LIGHT, PRIMARY_LIGHT,
 )
-from web.chat.routing import route_message
-from web.chat.tools import _CHAT_TOOLS, _execute_chat_tool
+from portfolio_agent.chat.routing import route_message
+from portfolio_agent.chat.tools import _CHAT_TOOLS, _execute_chat_tool
 from web.chat.rendering import (
     _build_plan, _render_plan_card, _render_prediction_card, render_action_permission_and_fit,
     render_position_view, render_trade_plan_and_sizing,
 )
-from web.chat.orchestration import (
+from portfolio_agent.chat.orchestration import (
     _build_chat_history, _classify_intent,
     _run_chat_agent_thread, _run_apex_thread, _extract_json,
 )
@@ -811,7 +811,7 @@ if _has_message and (_has_ticker or _no_ticker):
                 # it's allowed to trade -- that's a separate, later check via
                 # render_action_permission_and_fit). See docstring in orchestration.
                 from portfolio_agent.tools.forecast_writer import GUARDRAIL_VERSION
-                from web.chat.orchestration import apply_conviction_guardrails_to_horizons
+                from portfolio_agent.chat.orchestration import apply_conviction_guardrails_to_horizons
                 _today_save = date.today()
                 apply_conviction_guardrails_to_horizons(
                     ticker, pred_data.get("horizons") or [], _today_save,

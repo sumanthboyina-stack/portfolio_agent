@@ -63,15 +63,15 @@ EXECUTION MAP — one entry point per row
    case is len(chain) attempts; a whole batch's total attempts are NOT
    `n_tickers * len(chain)` because of this stickiness — characterized below.
 
-6. Streamlit conversational chat (web/chat/orchestration.py::_run_chat_agent_thread,
+6. Streamlit conversational chat (portfolio_agent/chat/orchestration.py::_run_chat_agent_thread,
    invoked from web/pages/4_🤖_Chat.py for non-prediction questions, routed by
    _classify_intent()). Does NOT invoke root_agent or any ADK Runner — it is a
    bare LiteLLM tool-calling loop against FAILOVER_CHAINS["flash"], tools from
-   web/chat/tools.py::_CHAT_TOOLS. Up to 8 rounds (one acompletion call per
+   portfolio_agent/chat/tools.py::_CHAT_TOOLS. Up to 8 rounds (one acompletion call per
    round) against the CURRENT chain model before a transient failure advances
    to the next chain model; a non-transient failure aborts immediately.
 
-7. Streamlit APEX chat (web/chat/orchestration.py::_run_apex_thread, same page,
+7. Streamlit APEX chat (portfolio_agent/chat/orchestration.py::_run_apex_thread, same page,
    routed by _classify_intent() == "predict"). ALSO does not invoke root_agent.
    Iterates FAILOVER_CHAINS["reasoning"] once each (no per-model round budget,
    unlike #6): provider == "groq" → _apex_direct_run (ONE direct litellm.
@@ -110,7 +110,7 @@ HISTORY / PREDICTION READERS — scope-relevant ones
                                                   → LEGACY_REVIEW_SCOPES (shared
     + legacy, never private) — the "restricted legacy path" for historical
     evaluation/dashboards (Phase 1).
-  web/chat/tools.py::_chat_tool_get_predictions  → DISPLAY_SCOPES explicitly
+  portfolio_agent/chat/tools.py::_chat_tool_get_predictions  → DISPLAY_SCOPES explicitly
     (own view: shared + legacy + private) — correct for a chat tool answering
     "what has APEX said about my ticker," which may legitimately surface the
     user's own private forecasts back to them.
@@ -229,7 +229,7 @@ def test_evaluation_date_fixed_horizons_from_a_fixed_start():
 # ── Chat intent routing (pure function, fixed inputs) ─────────────────────────
 
 def test_classify_intent_fixed_inputs():
-    from web.chat.orchestration import _classify_intent
+    from portfolio_agent.chat.orchestration import _classify_intent
 
     assert _classify_intent("Analyze AAPL", ["AAPL"]) == "predict"
     assert _classify_intent("Should I buy MSFT?", ["MSFT"]) == "predict"
@@ -309,7 +309,7 @@ def test_run_apex_all_models_failing_returns_none_after_one_call_per_plan_model(
 # ── web/chat orchestration: chain fallback, one attempt per chain entry ──────
 
 def test_run_apex_thread_tries_each_chain_model_once_until_success(monkeypatch):
-    from web.chat import orchestration as orch
+    from portfolio_agent.chat import orchestration as orch
     import portfolio_agent._models as models_mod
 
     attempts = []
@@ -336,7 +336,7 @@ def test_run_apex_thread_tries_each_chain_model_once_until_success(monkeypatch):
 
 
 def test_run_apex_thread_all_chain_models_failing_emits_error_once(monkeypatch):
-    from web.chat import orchestration as orch
+    from portfolio_agent.chat import orchestration as orch
     import portfolio_agent._models as models_mod
 
     attempts = []
@@ -363,7 +363,7 @@ def test_run_apex_thread_all_chain_models_failing_emits_error_once(monkeypatch):
 # ── web/chat conversational agent: per-round call counting + round cap ───────
 
 def test_chat_agent_thread_counts_one_model_call_per_round_until_final_text(monkeypatch):
-    from web.chat import orchestration as orch
+    from portfolio_agent.chat import orchestration as orch
     import portfolio_agent._models as models_mod
 
     monkeypatch.setattr(models_mod, "FAILOVER_CHAINS", {"flash": [("m1", "google", "Flash")]})
@@ -403,7 +403,7 @@ def test_chat_agent_thread_counts_one_model_call_per_round_until_final_text(monk
 
 
 def test_chat_agent_thread_stops_at_eight_rounds_if_never_producing_final_text(monkeypatch):
-    from web.chat import orchestration as orch
+    from portfolio_agent.chat import orchestration as orch
     import portfolio_agent._models as models_mod
 
     monkeypatch.setattr(models_mod, "FAILOVER_CHAINS", {"flash": [("m1", "google", "Flash")]})

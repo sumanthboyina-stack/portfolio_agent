@@ -4,7 +4,7 @@
 
 Every statement below was checked against the code on 2026-11-21 (branch `main` at `33f5af7`), not taken from the task description.
 
-**Chat today.** `web/pages/4_🤖_Chat.py` extracts tickers (`_extract_tickers`: company map + known-ticker regex), keeps them in `st.session_state.current_tickers`, then calls `_classify_intent(query, tickers)` (`web/chat/orchestration.py:163`). Chat mode is `_run_chat_agent_thread` (LiteLLM loop, `flash` chain, `range(8)` rounds, all tool calls of a round executed, 20 tool schemas). Predict mode is `_run_apex_thread` (`reasoning` chain) and the page saves the result with `write_private_forecast` (origin `chat.ticker_prediction`). `chat_messages` already has a `metadata TEXT DEFAULT '{}'` column, written by `chat_db.add_message(..., metadata=)`.
+**Chat today.** `web/pages/4_🤖_Chat.py` extracts tickers (`_extract_tickers`: company map + known-ticker regex), keeps them in `st.session_state.current_tickers`, then calls `_classify_intent(query, tickers)` (`portfolio_agent/chat/orchestration.py:163`). Chat mode is `_run_chat_agent_thread` (LiteLLM loop, `flash` chain, `range(8)` rounds, all tool calls of a round executed, 20 tool schemas). Predict mode is `_run_apex_thread` (`reasoning` chain) and the page saves the result with `write_private_forecast` (origin `chat.ticker_prediction`). `chat_messages` already has a `metadata TEXT DEFAULT '{}'` column, written by `chat_db.add_message(..., metadata=)`.
 
 **What the verification found that differs from the task description or adds to it:**
 
@@ -29,11 +29,11 @@ Every statement below was checked against the code on 2026-11-21 (branch `main` 
 
 ## Decisions
 
-**D1 Routing is one pure function.** New `web/chat/routing.py: route_message(query, mentioned_tickers, session_tickers) -> Route(mode, tickers, suggest)`. Order: (a) personal/portfolio phrase → chat, tickers = mentioned only; (b) explicit predict phrase + a ticker resolved from this message → predict; (c) predict phrase with no ticker, not personal and not about the market at large → the existing "which stock?" / confirm flow; (d) otherwise chat. A bare ticker adds a "type Analyze X" suggestion. `_classify_intent` keeps its name and delegates. The page calls `route_message` and stops mutating `current_tickers` for chat-mode turns. Chosen over patching the inline branches because tests must run the page's real decision.
+**D1 Routing is one pure function.** New `portfolio_agent/chat/routing.py: route_message(query, mentioned_tickers, session_tickers) -> Route(mode, tickers, suggest)`. Order: (a) personal/portfolio phrase → chat, tickers = mentioned only; (b) explicit predict phrase + a ticker resolved from this message → predict; (c) predict phrase with no ticker, not personal and not about the market at large → the existing "which stock?" / confirm flow; (d) otherwise chat. A bare ticker adds a "type Analyze X" suggestion. `_classify_intent` keeps its name and delegates. The page calls `route_message` and stops mutating `current_tickers` for chat-mode turns. Chosen over patching the inline branches because tests must run the page's real decision.
 
 **D2 Owner scoping by explicit holdings.** `get_daily_opportunities(top_n, holdings=None)` and `_load_conviction_and_holdings(holdings=None)`: when `holdings` is given they are used; when not, behaviour is exactly today's (batch and `scoring_snapshot` unchanged). `prepare_inputs(..., prediction_scopes=None)` and a `holdings` pass-through to `get_daily_opportunities`; chat passes the owner's holdings and `prediction_scopes=SHARED_SCOPES`. No default changes. Alternative (change the defaults to require an owner) rejected: it would break the batch.
 
-**D3 Chat tool wrappers live in `web/chat/tools.py`** (thin, JSON in/out, `owner` injected by `_execute_chat_tool`, never in a schema). Shared helper `_owner_book(owner)` returns the owner's portfolio id, holdings and a `no signed-in account` note when owner is None. Every candidate ticker passes `_compliance_label(owner, ticker)` using `clearance.evaluate_clearance` (read-only) plus the owner's restricted list; labelled tickers are excluded from suggested actions and shown in a `restricted_or_blocked` list.
+**D3 Chat tool wrappers live in `portfolio_agent/chat/tools.py`** (thin, JSON in/out, `owner` injected by `_execute_chat_tool`, never in a schema). Shared helper `_owner_book(owner)` returns the owner's portfolio id, holdings and a `no signed-in account` note when owner is None. Every candidate ticker passes `_compliance_label(owner, ticker)` using `clearance.evaluate_clearance` (read-only) plus the owner's restricted list; labelled tickers are excluded from suggested actions and shown in a `restricted_or_blocked` list.
 
 **D4 Tool-by-tool wiring (verified signatures).**
 - `get_personal_opportunities`: `opportunity_engine.get_daily_opportunities(top_n, holdings=owner_holdings)`; adds `already_held`, `weight_pct`, and `portfolio_impact` (correlation/overlap already in the engine's impact).
@@ -76,5 +76,5 @@ One idempotent column (`engine_settings.chat_synthesis_tier`) created on first o
 2. **D4 valuation:** accept "stored valuation only, no on-demand compute" (computing needs the batch's inlined code, which is off-limits)?
 3. **D4 look-through:** accept wrapping `get_portfolio_exposures` instead of calling `lookthrough.analyze` directly?
 4. **D7:** may chat depend on the out-of-credit memory from `fix/apex-dead-model-memory` (needs that branch merged first, or cherry-picked)?
-5. **D9:** OK to change the seven hard-coded DB paths in `web/chat/tools.py` (needed so owner-scoping tests never read the live database)?
+5. **D9:** OK to change the seven hard-coded DB paths in `portfolio_agent/chat/tools.py` (needed so owner-scoping tests never read the live database)?
 6. **D4 SEC:** add a small throttle and an unset-`EDGAR_USER_AGENT` warning to the chat path (there is no existing limiter to reuse)?

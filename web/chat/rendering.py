@@ -26,7 +26,7 @@ from web.styles import (
 )
 
 
-from web.chat.plan import _build_plan  # noqa: E402,F401  (moved so the API can use it without Streamlit)
+from portfolio_agent.chat.plan import _build_plan  # noqa: E402,F401  (moved so the API can use it without Streamlit)
 
 
 # ── Plan card ─────────────────────────────────────────────────────────────────

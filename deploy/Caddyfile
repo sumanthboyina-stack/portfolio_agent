@@ -1,0 +1,38 @@
+# One origin for the SPA and the API (requirement 11). Locally: https://localhost with Caddy's internal CA (the __Host- cookies need https).
+# Caddy runs non-root, so it listens on 8443 (compose maps 443 -> 8443). In Azure the platform terminates TLS: set SITE_ADDRESS=:8080 and put the platform's HTTPS in front.
+{
+	admin 127.0.0.1:2019
+}
+
+{$SITE_ADDRESS:localhost:8443} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# API: pass Host/Origin through untouched (TrustedHost + the CSRF Origin check run against them). SSE: no buffering.
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:8000} {
+			flush_interval -1
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# SPA with history fallback. Hashed assets are immutable; index.html is never cached.
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@index not path /assets/*
+		header @index Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

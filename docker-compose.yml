@@ -1,0 +1,36 @@
+# docker compose up --build   ->   https://localhost  (SPA + API on one origin). Copy deploy/.env.example to .env first.
+# Signing in needs real Entra values (or run scripts/dev_stack.py for the stub IdP instead). SQLite lives on local volumes: ONE api + ONE worker.
+services:
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile.api }
+    env_file: .env
+    environment:
+      ENV: prod
+      ALLOWED_HOSTS: ${SITE_HOST:-localhost}
+      ALLOWED_ORIGINS: https://${SITE_HOST:-localhost}
+      AUTH_REDIRECT_URI: https://${SITE_HOST:-localhost}/api/v1/auth/callback
+      FORWARDED_ALLOW_IPS: "*"          # safe only because api publishes no port: only the web (Caddy) container can reach it
+    volumes: [apex-data:/app/data, apex-logs:/app/logs]
+    expose: ["8000"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  worker:
+    build: { context: ., dockerfile: deploy/Dockerfile.worker }
+    env_file: .env
+    environment: { ENV: prod }
+    volumes: [apex-data:/app/data, apex-logs:/app/logs]
+    depends_on: [api]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  web:
+    build: { context: ., dockerfile: deploy/Dockerfile.web }
+    environment: { SITE_ADDRESS: "${SITE_HOST:-localhost}:8443" }
+    ports: ["443:8443"]
+    volumes: [caddy-data:/data]
+    depends_on: [api]
+    restart: unless-stopped
+volumes: { apex-data: {}, apex-logs: {}, caddy-data: {} }

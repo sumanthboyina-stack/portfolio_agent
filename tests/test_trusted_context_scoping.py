@@ -77,7 +77,7 @@ INVENTORY — NOT migrated this phase (read this before enabling anything)
     holdings_db.get_holdings()/list_accounts()/get_cash_balances()/
     get_import_runs()/get_price_history() still uses the UNSCOPED path —
     clearance.py, weight_engine/market_context (profile reads for privacy
-    term collection), every web/*.py page and web/chat/tools.py, the batch
+    term collection), every web/*.py page and portfolio_agent/chat/tools.py, the batch
     pipelines, scenarios/prepare.py. None of these were rewired onto the
     *_for functions in this phase.
   - update_user_notifications_for (write side) was not added — only the
@@ -86,7 +86,7 @@ INVENTORY — NOT migrated this phase (read this before enabling anything)
     only so NEW rows are stamped with LOCAL_OWNER immediately (not left NULL
     until the next migration pass) — they are still unscoped write entry
     points, not ctx-gated.
-  - scenarios/prepare.py and web/chat/tools.py were NOT threaded with
+  - scenarios/prepare.py and portfolio_agent/chat/tools.py were NOT threaded with
     RequestContext at all — they still call get_user_profile()/
     get_all_latest_predictions() etc. with no ctx. Flagged, not touched.
   - "portfolio history" beyond price history (get_price_history_for was

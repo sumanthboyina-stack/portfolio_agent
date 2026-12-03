@@ -28,7 +28,7 @@ APEX Chat can answer questions about the user's portfolio and the pipeline's opp
 
 ## Impact
 
-- **Code:** `web/pages/4_🤖_Chat.py`, `web/chat/orchestration.py`, `web/chat/tools.py`, new `web/chat/routing.py`; small optional-parameter changes in `portfolio_agent/tools/opportunity_engine.py`, `portfolio_agent/scenarios/prepare.py`, `portfolio_agent/tools/portfolio_optimizer.py`; `portfolio_agent/tools/engine_settings_db.py` (one setting); tests under `tests/`.
+- **Code:** `web/pages/4_🤖_Chat.py`, `portfolio_agent/chat/orchestration.py`, `portfolio_agent/chat/tools.py`, new `portfolio_agent/chat/routing.py`; small optional-parameter changes in `portfolio_agent/tools/opportunity_engine.py`, `portfolio_agent/scenarios/prepare.py`, `portfolio_agent/tools/portfolio_optimizer.py`; `portfolio_agent/tools/engine_settings_db.py` (one setting); tests under `tests/`.
 - **Database:** one idempotent column, `engine_settings.chat_synthesis_tier` (existing `migrate_columns` pattern). No new table. Tool digests use the existing `chat_messages.metadata` JSON column.
 - **Dependencies:** none new (`requests` and `ddgs` are already used; HTML-to-text uses the standard library).
 - **Cost:** default paths add no paid calls except the single Phase 4 synthesis call.

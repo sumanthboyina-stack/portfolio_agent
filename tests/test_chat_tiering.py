@@ -17,7 +17,7 @@ import portfolio_agent.tools.db as db_module
 from portfolio_agent.services import investor_service as svc
 from portfolio_agent.services.context import local_context
 from portfolio_agent.tools import engine_settings_db as esdb
-from web.chat import orchestration as orch
+from portfolio_agent.chat import orchestration as orch
 
 FLASH = [("f1", "groq", "Groq GPT-OSS-120B"), ("f2", "mistral", "Mistral-Small")]
 ANALYST = [("a1", "openai", "GPT-5"), ("a2", "openai", "o3")]

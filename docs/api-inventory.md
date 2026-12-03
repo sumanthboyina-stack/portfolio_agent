@@ -961,7 +961,7 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
 ## Cross-cutting summary (read this first)
 
 - **Chat owner source:** always `current_context("web:chat").actor` (web/auth.py:366 `identity_from_verified_login(current_user().owner)` then `web_context`). It is passed explicitly as `owner=` and `ctx=` to `_run_chat_agent_thread` (Chat.py:570) and `owner=` to `_run_apex_thread` (Chat.py:705). It is NEVER taken from model output. `_execute_chat_tool` (tools.py:740) strips `owner, ctx, portfolio_id, account_id` from model arguments; `run_engine_tool` (engine_tools.py:772) strips them again; no tool schema contains an owner/account/portfolio parameter. Engine tools also re-check `ctx.actor == owner` (`_owner_book`, tax lots, profile, position view). This satisfies R22 as long as the API builds `ctx` from the session.
-- **Can any chat tool write?** No chat TOOL writes or proposes mutations: all 11 engine tools and all 20 legacy tools are read-only (details in the web/chat/tools.py and engine_tools.py sections). Two caveats: (a) read helpers can run DDL (`not_challenger_sql` -> `ensure_schema()`), (b) `get_valuation` computes on demand but does not save. There are NO propose-mutation tools today, so R23 ("tool returns a proposal") has nothing to preserve in tools; the mutation-capable parts are in the page and its renderers (next bullet).
+- **Can any chat tool write?** No chat TOOL writes or proposes mutations: all 11 engine tools and all 20 legacy tools are read-only (details in the portfolio_agent/chat/tools.py and engine_tools.py sections). Two caveats: (a) read helpers can run DDL (`not_challenger_sql` -> `ensure_schema()`), (b) `get_valuation` computes on demand but does not save. There are NO propose-mutation tools today, so R23 ("tool returns a proposal") has nothing to preserve in tools; the mutation-capable parts are in the page and its renderers (next bullet).
 - **Chat page-level writes (not tools):** (1) `add_message/new_session/rename_session/touch_session/delete_session` (chat_db, owner-checked by ctx); (2) `write_private_forecast` per horizon (auto-save of the APEX prediction, scope=private, owner_scope=`user:<actor>`); (3) `fill_data_gaps(ticker, ...)` runs live fetch agents that write SHARED fundamentals/research/news tables on behalf of any user (cost and shared-data write; needs a worker/permission decision); (4) `render_action_permission_and_fit` calls `evaluate_and_record_clearance` which INSERTs a private PolicyDecision row on every render, including every Streamlit rerun and every replay of history (rendering.py:272/282); (5) `render_trade_plan_and_sizing` renders `render_owner_plan_form(ctx, ...)` (web/components/trade_plan_view.py, out of scope) which writes the owner's private plan. In the API, (4) must become a read-only evaluation (or an explicit idempotent record), and (5) needs a write endpoint that is not in section 7 (see adjustments).
 - **No SQL left in web/ in scope:** a grep for `sqlite3|.execute(|open(|read_text|write_text` over Chat.py, web/chat/*.py, Schedule.py, Database.py finds NO SQL. Remaining file I/O in scope: Schedule.py only (listed per file). SQL now lives in portfolio_agent/services/views/*.py (chat_tool_data, chat_context_view, database_view, pipeline_runs_view) and in tools/*_db modules.
 - **Daily LLM call accounting:** none exists. There is no counter, budget, or per-user limit anywhere in chat. The only related state is process-global in-memory out-of-credit marks (`apex_dual_run._OUT_OF_CREDIT`, `_DEAD_UNTIL`, via `_mark_if_out_of_credit/_mark_alive/_models_to_skip`) shared by all users and the batch pipeline. R24's `LLM_DAILY_CALL_LIMIT` is entirely new. Per turn limits that DO exist: 6 tool executions, 8 model rounds (`loop_support.ToolBudget`), 12 KB per tool result, history window of the last 12 messages, 1,500 chars per replayed assistant answer. There is no cap on user message length (R24 wants 4,000) and no rate limit.
@@ -1010,12 +1010,12 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
   - Stored LLM JSON `pred_data` (including free text `reasoning`, `panel_summary`, `data_sources`) is persisted as metadata and replayed through the unescaped card renderer on every page load (stored XSS path).
   - Page-level `_COMPANY_MAP` / `_STOP` / `_TICKER_RE` ticker extraction lives in the page and must move server-side (or into routing.py) for the API.
 
-### web/chat/orchestration.py — LLM thread runners (chat tool-calling agent, APEX panel), system prompt, history builder, guardrail helper
+### portfolio_agent/chat/orchestration.py — LLM thread runners (chat tool-calling agent, APEX panel), system prompt, history builder, guardrail helper
 - **Access:** Member (invoked only from the Chat page; no auth inside). Receives `owner`/`ctx` from the page.
 - **Reads:**
   - `_build_chat_history(messages, limit=12)`: pure; replays last 12 messages, assistant text capped at 1,500 chars plus stored `tool_digests` via `loop_support.history_with_digests`.
   - Models/config: `portfolio_agent._models.FAILOVER_CHAINS["flash" | "analyst" | "reasoning"]`, `engine_settings_db.get_chat_synthesis_tier()`, `apex_dual_run._models_to_skip(chain)`.
-  - Tools: `web.chat.tools._execute_chat_tool(name, args, owner=owner, ctx=ctx[, turn=TurnWebState])` (all reads).
+  - Tools: `portfolio_agent.chat.tools._execute_chat_tool(name, args, owner=owner, ctx=ctx[, turn=TurnWebState])` (all reads).
   - APEX: ADK runner with `specialists.reasoning.make_reasoning_agent` and session state `{current_ticker, user_query, owner}` (owner is the page's `ctx.actor`, so portfolio tools read only that user's holdings); direct runner reads `reasoning_tools.get_full_analysis_context(ticker)` and `prediction_db.get_scheduled_horizons(today)`.
   - Guardrails: `reasoning_tools._get_recent_news(ticker, 7)`, `yfinance_tools.get_trailing_return`.
 - **Writes:** none itself. It only puts events on the queue. It does mutate the model's horizon dicts in `apply_conviction_guardrails_to_horizons` (in memory). `apex_dual_run._mark_alive/_mark_if_out_of_credit` write process-global in-memory marks. Whether the ADK specialists (`make_reasoning_agent` tools) write to the DB was not audited here (outside scope); `_apex_direct_run` only reads. The chat tool loop is read-only.
@@ -1034,7 +1034,7 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
   - Prediction persistence is NOT done here (page does it); `apply_conviction_guardrails_to_horizons` is defined here and called by the page.
   - `sys.path.insert(0, _ROOT)` at import (remove for the API package).
 
-### web/chat/routing.py — pure chat vs predict router
+### portfolio_agent/chat/routing.py — pure chat vs predict router
 - **Access:** Member (pure function, no auth).
 - **Reads:** none (regex only). Called as `routing.route_message(query, mentioned_tickers, session_tickers) -> Route(mode, tickers, suggest, reason)`.
 - **Writes:** none.
@@ -1044,7 +1044,7 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
 - **Proposed API endpoint(s):** library function used inside `POST /chat/sessions/{id}/messages`. Move to `portfolio_agent` (it has no web dependency) so API and tests share it; ticker extraction (`_extract_tickers`, `_COMPANY_MAP`) must move with it.
 - **Findings:** personal phrasing is always chat; predict needs an explicit predict phrase AND a ticker; message length never decides; "analyze X vs Y" and broad phrases are chat; the `suggest` hint is the only UI side effect ("Type **Analyze NVDA** ..."), returned to the page as a caption (could ride in the `done` event).
 
-### web/chat/loop_support.py — tool budget, 12 KB result cap, digests, history digest replay
+### portfolio_agent/chat/loop_support.py — tool budget, 12 KB result cap, digests, history digest replay
 - **Access:** Member (pure helpers).
 - **Reads:** none. `ToolBudget(max_tools=6, max_rounds=8)`, `cap_tool_result`, `digest_tool_result`, `history_with_digests`.
 - **Writes:** none (digests are returned to the caller; the page persists them in the assistant message metadata).
@@ -1077,7 +1077,7 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
   - `_build_plan` uses `get_latest_prediction(ticker)` with no scope/owner: same visibility question for "Prior Prediction".
   - Messages containing `st.warning("... could not be evaluated ...")` implement fail-closed semantics ("treat as NOT actionable"); keep in the API as an explicit `permission.status = UNKNOWN`.
 
-### web/chat/tools.py — tool schemas (LiteLLM function list), dispatcher `_execute_chat_tool`, 20 legacy read tools
+### portfolio_agent/chat/tools.py — tool schemas (LiteLLM function list), dispatcher `_execute_chat_tool`, 20 legacy read tools
 - **Access:** Member.
 - **Reads (tool -> function; all read-only):**
   - `web_search` -> `ddgs.DDGS().text(query, max_results<=10)` (network; registers returned URLs in `TurnWebState`).
@@ -1113,7 +1113,7 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
   - `model-supplied strings go to yfinance / EDGAR / DDGS` unvalidated (ticker, period, query); `get_price_history(period)` has no allow-list (functional risk only).
   - Failure mode: `_execute_chat_tool` wraps exceptions as `{"error": str(exc)}` which goes back to the model (and to the 250-char `result` event shown in the UI); API should not leak exception text/paths to the client (R17).
 
-### web/chat/engine_tools.py — 11 engine-backed READ-ONLY tools, owner book, compliance labels, UNTRUSTED_DATA envelope
+### portfolio_agent/chat/engine_tools.py — 11 engine-backed READ-ONLY tools, owner book, compliance labels, UNTRUSTED_DATA envelope
 - **Access:** Member.
 - **Reads (tool -> function):**
   - `get_personal_opportunities` -> `holdings_db.get_portfolio_by_owner(owner)`, `holdings_db.get_holdings(portfolio_id=...)`, `opportunity_engine.get_daily_opportunities(top_n=15, holdings=...)`, `latest_trending_opportunity_date()`, `compliance_label(owner, t, side="BUY")`.
@@ -1139,7 +1139,7 @@ Requirement numbers (R8, R22, R23 ...) refer to the numbered rules in that same 
   - Tools without an owner by design (shared data): `get_valuation`, `get_trade_plan_odds`, `get_macro_calendar`, `get_sec_filings`.
   - `get_valuation` on-demand path does heavy network work per call (EDGAR, FRED, peers) with no per-user limit.
 
-### web/chat/web_fetch.py — SSRF-guarded single-page fetcher for the `web_fetch` tool
+### portfolio_agent/chat/web_fetch.py — SSRF-guarded single-page fetcher for the `web_fetch` tool
 - **Access:** Member (tool called by the model on behalf of the user).
 - **Reads:** outbound HTTP(S) GET via `urllib3` to a URL that `web_search` returned earlier in the SAME turn (`TurnWebState`). DNS via `socket.getaddrinfo` (injectable `resolver`).
 - **Writes:** none (no cookies, no disk).

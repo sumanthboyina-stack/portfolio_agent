@@ -25,8 +25,8 @@ import portfolio_agent.tools.db as db_module
 from portfolio_agent.services.context import RequestContext, _mint_identity_for_tests, local_context
 from portfolio_agent.tools import prediction_db as pdb
 from tests.test_chat_engine_tools import BOB, ALICE, hold
-from web.chat import orchestration as orch
-from web.chat.routing import route_message
+from portfolio_agent.chat import orchestration as orch
+from portfolio_agent.chat.routing import route_message
 
 AL, BO = ALICE.actor, BOB.actor
 FLASH, ANALYST = [("f1", "groq", "Groq GPT-OSS-120B")], [("a1", "openai", "GPT-5")]
@@ -112,7 +112,7 @@ def predictions_count():
 # ── 1 ─────────────────────────────────────────────────────────────────────────
 
 def test_1_analyze_my_portfolio_is_chat_with_portfolio_tools_and_no_ticker_prompt(chat, monkeypatch):
-    import web.chat.tools as tools
+    import portfolio_agent.chat.tools as tools
     monkeypatch.setattr(tools, "_search_ticker_by_name", lambda *a, **k: pytest.fail("a personal question must never resolve a company name"))
     hold(ALICE, "AAPL"); hold(ALICE, "MSFT", shares=5)
     chat.plan = {"Analyze my portfolio": [("get_portfolio_summary", {}), ("get_portfolio_sector_allocation", {})]}
@@ -128,7 +128,7 @@ def test_1_analyze_my_portfolio_is_chat_with_portfolio_tools_and_no_ticker_promp
 # ── 2 ─────────────────────────────────────────────────────────────────────────
 
 def test_2_nvda_news_is_chat_with_no_apex_run_and_no_prediction_row(chat, monkeypatch):
-    import web.chat.tools as tools
+    import portfolio_agent.chat.tools as tools
     monkeypatch.setattr(tools, "_chat_tool_get_news", lambda t: {"ticker": t, "news": [{"title": "NVDA beats"}]})
     before = predictions_count()
     chat.plan = {"NVDA news": [("get_ticker_news", {"ticker": "NVDA"})]}

@@ -318,13 +318,13 @@ def test_run_all_detectors_detects_and_persists_material_news():
 
 # ── Finding 4: chat skipped the conviction guardrails entirely ────────────────
 # apex.py capped conviction for the scheduled pipeline; chat showed and saved
-# the model's raw value. web.chat.orchestration.apply_conviction_guardrails_to_horizons
+# the model's raw value. portfolio_agent.chat.orchestration.apply_conviction_guardrails_to_horizons
 # closes that gap -- it's called from the chat page before render and save.
 
 def test_chat_guardrails_cap_a_no_news_bullish_call_and_preserve_raw(monkeypatch):
     import portfolio_agent.tools.reasoning_tools as reasoning_tools
     import portfolio_agent.tools.yfinance_tools as yfinance_tools
-    from web.chat.orchestration import apply_conviction_guardrails_to_horizons
+    from portfolio_agent.chat.orchestration import apply_conviction_guardrails_to_horizons
 
     monkeypatch.setattr(reasoning_tools, "_get_recent_news", lambda t, days=7: [])  # no news
     monkeypatch.setattr(yfinance_tools, "get_trailing_return", lambda t, d: 0.01)   # not a bounce
@@ -340,7 +340,7 @@ def test_chat_guardrails_cap_a_no_news_bullish_call_and_preserve_raw(monkeypatch
 def test_chat_guardrails_leave_an_uncapped_call_unchanged(monkeypatch):
     import portfolio_agent.tools.reasoning_tools as reasoning_tools
     import portfolio_agent.tools.yfinance_tools as yfinance_tools
-    from web.chat.orchestration import apply_conviction_guardrails_to_horizons
+    from portfolio_agent.chat.orchestration import apply_conviction_guardrails_to_horizons
 
     monkeypatch.setattr(reasoning_tools, "_get_recent_news", lambda t, days=7: [{"headline_1": "x"}])
     monkeypatch.setattr(yfinance_tools, "get_trailing_return", lambda t, d: 0.01)

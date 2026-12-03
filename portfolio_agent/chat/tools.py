@@ -414,7 +414,7 @@ _CHAT_TOOLS = [
 ]
 
 
-from web.chat.engine_tools import ENGINE_TOOL_SCHEMAS, run_engine_tool, data_block as _data_block  # noqa: E402
+from portfolio_agent.chat.engine_tools import ENGINE_TOOL_SCHEMAS, run_engine_tool, data_block as _data_block  # noqa: E402
 
 _CHAT_TOOLS.extend(ENGINE_TOOL_SCHEMAS)
 _CHAT_TOOLS.append({
@@ -616,7 +616,7 @@ def _chat_tool_web_search(query: str, max_results: int = 5) -> dict:
 
 
 def _chat_tool_web_fetch(url: str, turn) -> dict:
-    from web.chat.web_fetch import FetchRefused, fetch_page
+    from portfolio_agent.chat.web_fetch import FetchRefused, fetch_page
     try:
         return fetch_page(url, turn)
     except FetchRefused as exc:
@@ -636,7 +636,7 @@ def _chat_tool_get_latest_opportunities(min_confidence: int = 6, limit: int = 10
     """Backed by the Opportunity Engine ranking (see engine_tools.rebased_latest_opportunities); keeps the keys this tool always
     returned. A signed-in owner gets held / compliance labels and a ranking judged against their own holdings."""
     try:
-        from web.chat.engine_tools import rebased_latest_opportunities
+        from portfolio_agent.chat.engine_tools import rebased_latest_opportunities
         return rebased_latest_opportunities(owner, ctx, min_confidence=min_confidence, limit=limit)
     except Exception as exc:
         return {"note": f"Opportunities unavailable: {exc}"}
@@ -657,7 +657,7 @@ def _chat_tool_get_undervalued_opportunities(min_upside_pct: float = 5, limit: i
         candidates = undervalued_candidates(min_upside_pct, owner)
         withheld = []
         if owner:                     # a ticker the owner's own rules do not currently permit is labelled, never suggested
-            from web.chat.engine_tools import _compliance_field, _withheld, compliance_label
+            from portfolio_agent.chat.engine_tools import _compliance_field, _withheld, compliance_label
             kept = []
             for d in candidates:
                 lab = compliance_label(owner, d["ticker"], side="BUY")
@@ -730,11 +730,11 @@ def _chat_tool_get_portfolio_health(owner: str | None = None) -> dict:
 def _execute_chat_tool(name: str, args: dict, owner: str | None = None, ctx=None, turn=None) -> str:
     """
     owner: the logged-in user (current_context("web:chat").actor), threaded
-    through from web/chat/orchestration.py — every portfolio-reading tool
+    through from portfolio_agent/chat/orchestration.py — every portfolio-reading tool
     below scopes its read to this owner instead of the whole database.
     ctx: the verified RequestContext of that same owner (server-side, never from the model) for the tools that call services.
     The model's own arguments can never set owner, ctx, portfolio_id or account_id.
-    turn: this user turn's TurnWebState (web.chat.web_fetch): web_search registers the URLs it returns, web_fetch opens only those.
+    turn: this user turn's TurnWebState (portfolio_agent.chat.web_fetch): web_search registers the URLs it returns, web_fetch opens only those.
     """
     try:
         args = {k: v for k, v in (args or {}).items() if k not in ("owner", "ctx", "portfolio_id", "account_id")}

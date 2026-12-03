@@ -26,12 +26,12 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 
 from portfolio_agent.pipeline.prompt_date import today_line
-from web.chat.loop_support import (
+from portfolio_agent.chat.loop_support import (
     BUDGET_NOTE, ToolBudget, cap_tool_result, digest_tool_result, history_with_digests,
 )
-from web.chat.engine_tools import SYNTHESIS_TRIGGER_TOOLS
-from web.chat.tools import _CHAT_TOOLS, _execute_chat_tool
-from web.chat.web_fetch import TurnWebState
+from portfolio_agent.chat.engine_tools import SYNTHESIS_TRIGGER_TOOLS
+from portfolio_agent.chat.tools import _CHAT_TOOLS, _execute_chat_tool
+from portfolio_agent.chat.web_fetch import TurnWebState
 
 
 # ── Chat history formatter ────────────────────────────────────────────────────
@@ -193,8 +193,8 @@ URL) together with its `as_of` date.
 
 # ── Intent classifier ─────────────────────────────────────────────────────────
 
-# The routing rules live in web/chat/routing.py (pure, shared by the page and the tests).
-from web.chat.routing import PREDICT_PHRASE_RE as _PREDICT_PHRASE_RE, route_message
+# The routing rules live in portfolio_agent/chat/routing.py (pure, shared by the page and the tests).
+from portfolio_agent.chat.routing import PREDICT_PHRASE_RE as _PREDICT_PHRASE_RE, route_message
 
 
 def _classify_intent(query: str, tickers: list[str]) -> str:

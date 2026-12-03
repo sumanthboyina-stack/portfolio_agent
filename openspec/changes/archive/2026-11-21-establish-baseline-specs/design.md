@@ -375,13 +375,13 @@ Every `.py` file under `portfolio_agent/`, `web/` and `scripts/` (211 files, exc
 | scripts/cleanup_test_debris_2026-10-13.py | one-off maintenance |
 | scripts/recompute_outcome_labels.py | one-off maintenance |
 | scripts/write_secrets.py | deployment secret rendering (not read) |
-| web/chat/engine_tools.py | chat (change chat-portfolio-assistant) |
-| web/chat/loop_support.py | chat (change chat-portfolio-assistant) |
-| web/chat/orchestration.py | chat (change chat-portfolio-assistant) |
+| portfolio_agent/chat/engine_tools.py | chat (change chat-portfolio-assistant) |
+| portfolio_agent/chat/loop_support.py | chat (change chat-portfolio-assistant) |
+| portfolio_agent/chat/orchestration.py | chat (change chat-portfolio-assistant) |
 | web/chat/rendering.py | chat (change chat-portfolio-assistant) |
-| web/chat/routing.py | chat (change chat-portfolio-assistant) |
-| web/chat/tools.py | chat (change chat-portfolio-assistant) |
-| web/chat/web_fetch.py | chat (change chat-portfolio-assistant) |
+| portfolio_agent/chat/routing.py | chat (change chat-portfolio-assistant) |
+| portfolio_agent/chat/tools.py | chat (change chat-portfolio-assistant) |
+| portfolio_agent/chat/web_fetch.py | chat (change chat-portfolio-assistant) |
 | web/lib.py | infrastructure |
 | web/pages/4_🤖_Chat.py | chat (change chat-portfolio-assistant) |
 | web/styles.py | infrastructure |

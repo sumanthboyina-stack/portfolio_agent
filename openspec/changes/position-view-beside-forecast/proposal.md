@@ -28,5 +28,5 @@ The shared APEX forecast is market-only by design: it never sees what a person h
 ## Impact
 
 - New: `portfolio_agent/tools/position_view.py`, `position_views_db.py`, `portfolio_agent/services/position_view_service.py`.
-- Changed: `portfolio_agent/tools/portfolio_assessment.py` (owner entry point), `portfolio_agent/pipeline/batch/morning.py`, `web/chat/rendering.py`, `web/chat/engine_tools.py`, `web/chat/orchestration.py` (tool table), `web/pages/4_Chat.py`.
+- Changed: `portfolio_agent/tools/portfolio_assessment.py` (owner entry point), `portfolio_agent/pipeline/batch/morning.py`, `web/chat/rendering.py`, `portfolio_agent/chat/engine_tools.py`, `portfolio_agent/chat/orchestration.py` (tool table), `web/pages/4_Chat.py`.
 - Tests: new `tests/test_position_view.py`; the chat tool catalogue test names the new tool.

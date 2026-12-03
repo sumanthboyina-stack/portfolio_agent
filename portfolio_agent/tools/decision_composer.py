@@ -19,7 +19,7 @@ reports whether the stored SHARED forecast is still valid evidence (tools.
 run_planner.plan_reuse, same reuse logic Phase 4 built for batch generation)
 instead of ever regenerating it itself; a caller that finds source="stale"
 or "unavailable" decides whether to trigger the EXISTING generation path
-(pipeline.daily.apex / web.chat.orchestration) and call compose_decision
+(pipeline.daily.apex / portfolio_agent.chat.orchestration) and call compose_decision
 again — composition and generation stay separate responsibilities.
 
 The private question that prompted a composition (if any) is NEVER passed

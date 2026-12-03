@@ -504,7 +504,7 @@ def _profile_gate(callback_context: CallbackContext) -> types.Content:
 
     state["owner"] is set by the caller when one exists — a real logged-in
     identity threaded through from the web layer (never model output; see
-    web/chat/orchestration.py's create_session and portfolio_tools.py's
+    portfolio_agent/chat/orchestration.py's create_session and portfolio_tools.py's
     _owner_from_tool_context for the same pattern). Falls back to the local,
     single-operator identity only when no owner was supplied — the ADK
     CLI (`adk run` / `python main.py TICKER --agent all`), which has no

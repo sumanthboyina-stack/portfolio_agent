@@ -65,7 +65,7 @@ WHAT WAS NOT CHANGED (preserving current numerical methods/thresholds)
 
 INVENTORY — NOT done this phase
 ══════════════════════════════════════════════════════════════════════
-  - web/chat/tools.py's get_macro_snapshot tool and web/chat/rendering.py
+  - portfolio_agent/chat/tools.py's get_macro_snapshot tool and web/chat/rendering.py
     still call the raw get_macro_snapshot() directly (one-shot chat context,
     not a batch) — not moved onto fetch_macro_snapshot(); low priority since
     there's no "multiple tickers in one request" to share across there.

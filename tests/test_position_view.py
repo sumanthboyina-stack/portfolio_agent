@@ -144,7 +144,7 @@ def test_a_stored_view_is_readable_only_by_its_owner():
 # ── The chat: tool and card ───────────────────────────────────────────────────
 
 def _run_tool(owner, ctx, **args):
-    from web.chat.engine_tools import run_engine_tool
+    from portfolio_agent.chat.engine_tools import run_engine_tool
     return run_engine_tool("get_position_view", args, owner, ctx)
 
 
@@ -172,7 +172,7 @@ def test_the_chat_tool_says_so_for_a_ticker_not_held_and_refuses_another_actor()
 def test_the_model_cannot_pick_another_owner_through_arguments():
     alice, bob = _person("alice"), _person("bob")
     _own(alice, "NVDA", shares=50.0); _own(bob, "NVDA", shares=7.0)
-    from web.chat.engine_tools import run_engine_tool
+    from portfolio_agent.chat.engine_tools import run_engine_tool
     out = run_engine_tool("get_position_view", {"ticker": "NVDA", "owner": "bob", "portfolio_id": 99}, "alice", alice)
     assert out["view"]["position"]["shares"] == 50.0                          # the server-side owner wins; model-supplied ids are dropped
 

@@ -1,0 +1,19 @@
+# APEX API (FastAPI). Build from the repo root: docker build -f deploy/Dockerfile.api .
+FROM python:3.12-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /app
+# Runtime deps only: the Streamlit UI is not part of this image.
+COPY requirements.txt requirements-api.txt ./
+RUN grep -viE '^streamlit' requirements.txt > /tmp/requirements.runtime.txt \
+ && pip install -r /tmp/requirements.runtime.txt -r requirements-api.txt
+COPY portfolio_agent ./portfolio_agent
+COPY api ./api
+COPY deploy/healthcheck.py ./deploy/healthcheck.py
+RUN useradd --system --uid 10001 --home-dir /app apex && mkdir -p data logs && chown -R apex:apex /app/data /app/logs
+USER apex
+ENV ENV=prod API_HOST=0.0.0.0 API_PORT=8000
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["python", "deploy/healthcheck.py", "api"]
+# --no-access-log: the app writes path-only access lines (uvicorn's would include the OIDC code/state query string).
+# FORWARDED_ALLOW_IPS must be the reverse proxy only; the compose file sets it for its private network.
+CMD ["sh", "-c", "exec python -m uvicorn api.main:create_app --factory --host $API_HOST --port $API_PORT --no-access-log --no-server-header --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

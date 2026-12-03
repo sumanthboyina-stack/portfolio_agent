@@ -32,7 +32,7 @@ def llm(monkeypatch):
     """A scripted model: no network. `st.tool_calls` are issued one per round, then the answer; `st.fail` raises."""
     import litellm
     import portfolio_agent._models as models_mod
-    from web.chat import orchestration as orch
+    from portfolio_agent.chat import orchestration as orch
     import portfolio_agent.tools.apex_dual_run as adr
     adr._OUT_OF_CREDIT.clear()
     st = SimpleNamespace(calls=0, executed=[], tool_calls=[], answer="Your book is fine.", fail=None, owners=[])
@@ -197,7 +197,7 @@ WRITE_VERBS = ("add_", "create_", "delete_", "remove_", "update_", "set_", "reco
 
 
 def test_every_chat_tool_is_read_only_by_name():
-    from web.chat.tools import _CHAT_TOOLS
+    from portfolio_agent.chat.tools import _CHAT_TOOLS
     names = [t["function"]["name"] for t in _CHAT_TOOLS]
     assert len(names) >= 25 and len(set(names)) == len(names)
     for n in names:
@@ -207,14 +207,14 @@ def test_every_chat_tool_is_read_only_by_name():
 
 
 def test_tool_schemas_cannot_carry_owner_or_account_arguments():
-    from web.chat.tools import _CHAT_TOOLS
+    from portfolio_agent.chat.tools import _CHAT_TOOLS
     for t in _CHAT_TOOLS:
         props = set((t["function"].get("parameters") or {}).get("properties", {}))
         assert not props & {"owner", "ctx", "portfolio_id", "account_id", "account_number"}, t["function"]["name"]
 
 
 def test_model_cannot_override_owner_and_unknown_tools_do_nothing(monkeypatch):
-    from web.chat import tools
+    from portfolio_agent.chat import tools
     seen = {}
     monkeypatch.setattr(tools, "run_engine_tool", lambda name, args, owner, ctx: seen.update(args=dict(args), owner=owner) or None)
     monkeypatch.setattr(tools, "_chat_tool_get_portfolio_summary", lambda owner: {"owner": owner})
@@ -243,8 +243,8 @@ def test_a_chat_turn_changes_no_holdings_or_ledger(two, llm):
 
 # ── predict turn: plan, steps, prediction event, private save ────────────────
 def test_predict_turn_streams_plan_and_saves_a_private_forecast(two, monkeypatch):
-    from web.chat import orchestration as orch
-    from web.chat import plan as plan_mod
+    from portfolio_agent.chat import orchestration as orch
+    from portfolio_agent.chat import plan as plan_mod
     import api.chat_service as svc
     a, _ = two
     pj = {"ticker": "NVDA", "prediction": "BULLISH", "recommendation": "BUY", "confidence": 7, "composite_score": 6.8,
@@ -263,7 +263,7 @@ def test_predict_turn_streams_plan_and_saves_a_private_forecast(two, monkeypatch
     monkeypatch.setattr(orch, "apply_conviction_guardrails_to_horizons", lambda *a, **k: None)
     import portfolio_agent.tools.yfinance_tools as yf
     monkeypatch.setattr(yf, "get_close", lambda *a, **k: 100.0)
-    monkeypatch.setattr("web.chat.tickers.known_tickers", lambda ctx=None, **k: frozenset({"NVDA"}))
+    monkeypatch.setattr("portfolio_agent.chat.tickers.known_tickers", lambda ctx=None, **k: frozenset({"NVDA"}))
     sid = mk(a)
     r = say(a, sid, "analyze NVDA")
     ev = sse(r)
@@ -297,7 +297,7 @@ def test_one_running_turn_per_conversation(two):
 
 def test_iter_events_cancels_the_runner_when_the_consumer_stops():
     import asyncio
-    from web.chat.stream import iter_events
+    from portfolio_agent.chat.stream import iter_events
     state = {"cancelled": False}
 
     async def run(q):

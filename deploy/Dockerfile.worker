@@ -1,0 +1,15 @@
+# APEX job worker (python -m worker.runner). It runs main.py / worker.func children with constant argv, so it needs the whole core library.
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /app
+COPY requirements.txt ./
+RUN grep -viE '^streamlit' requirements.txt > /tmp/requirements.runtime.txt && pip install -r /tmp/requirements.runtime.txt
+COPY portfolio_agent ./portfolio_agent
+COPY worker ./worker
+COPY main.py ./main.py
+COPY scripts ./scripts
+COPY deploy/healthcheck.py ./deploy/healthcheck.py
+RUN useradd --system --uid 10001 --home-dir /app apex && mkdir -p data logs && chown -R apex:apex /app/data /app/logs
+USER apex
+HEALTHCHECK --interval=60s --timeout=10s --start-period=20s --retries=3 CMD ["python", "deploy/healthcheck.py", "worker"]
+CMD ["python", "-m", "worker.runner"]

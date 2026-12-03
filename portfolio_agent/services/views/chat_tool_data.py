@@ -1,6 +1,6 @@
 """
 Database-backed read helpers for the chat tools (portfolio summary, sector allocation, risk flags,
-prediction accuracy, undervalued opportunities, predictions summary). Moved out of web/chat/tools.py
+prediction accuracy, undervalued opportunities, predictions summary). Moved out of portfolio_agent/chat/tools.py
 so no web module touches SQLite; the tool wrappers there just call these. Every owner-scoped read
 takes the owner from the caller (the chat orchestration passes ctx.actor, never model output).
 Read-only.
@@ -122,7 +122,7 @@ def undervalued_candidates(min_upside_pct: float = 5, owner: str | None = None) 
     """
     Latest BUY/STRONG_BUY predictions whose analyst-target upside is >= *min_upside_pct*, best first.
     Visibility-scoped to the owner (shared forecasts plus their OWN private ones). Raises on a DB error
-    (the tool wrapper reports it). Compliance labelling stays in web/chat/tools.py.
+    (the tool wrapper reports it). Compliance labelling stays in portfolio_agent/chat/tools.py.
     """
     conn = open_connection(_db_path())
     try:

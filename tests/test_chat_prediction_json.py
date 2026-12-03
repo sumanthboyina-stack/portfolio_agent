@@ -1,7 +1,7 @@
 """The chat turns a model's prediction JSON into a card; a raw-JSON answer must be parsed, never printed."""
 from __future__ import annotations
 
-from web.chat.orchestration import _extract_json
+from portfolio_agent.chat.orchestration import _extract_json
 
 _NESTED = ('{ "ticker": "XYZ", "recommendation": "HOLD", "confidence": 5, "weights_used": { "macro": 0.41, "news": 0.1 }, '
            '"panel_summary": { "key_debate": "split" }, "changed_from_previous": false, "reasoning": "text with } and { braces" }')

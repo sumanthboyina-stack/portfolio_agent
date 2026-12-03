@@ -3,7 +3,7 @@ One chat turn as an async generator of SSE events (replaces the Streamlit page's
 
     plan | step | token | prediction | done | error
 
-Everything the model can reach is read-only (web.chat.tools): owner and ctx come from the verified session, never from model output.
+Everything the model can reach is read-only (portfolio_agent.chat.tools): owner and ctx come from the verified session, never from model output.
 A predict turn stores a PRIVATE forecast for this owner only (never shared history). Blocking work runs in worker threads. Errors reach the
 client as a fixed message; the exception goes to the server log only.
 """
@@ -33,7 +33,7 @@ def ev(name: str, **data) -> dict:
 
 
 def history_from(rows: list[dict]) -> list[dict]:
-    from web.chat.orchestration import _build_chat_history
+    from portfolio_agent.chat.orchestration import _build_chat_history
     return _build_chat_history([{"role": r["role"], "content": r["content"], "type": r["msg_type"], "metadata": r["metadata"]} for r in rows])
 
 
@@ -47,8 +47,8 @@ def plan_view(plan: dict) -> dict:
 
 def cost_of(text: str, ctx: RequestContext) -> tuple[int, str, list[str]]:
     """Route a message (predict vs chat) and price it, before anything is spent. Returns (units, mode, tickers)."""
-    from web.chat.routing import route_message
-    from web.chat.tickers import extract_tickers, known_tickers
+    from portfolio_agent.chat.routing import route_message
+    from portfolio_agent.chat.tickers import extract_tickers, known_tickers
     tickers = extract_tickers(text, known_tickers(ctx))
     route = route_message(text, tickers, ())
     if route.mode == "predict":
@@ -63,7 +63,7 @@ def _save_prediction(ctx: RequestContext, ticker: str, pred: dict, model_label: 
     from portfolio_agent.tools.prediction_db import SHARED_SCOPES, get_scheduled_horizons, get_today_horizons
     from portfolio_agent.tools.research_db import get_stored_research
     from portfolio_agent.tools.yfinance_tools import get_close
-    from web.chat.orchestration import apply_conviction_guardrails_to_horizons
+    from portfolio_agent.chat.orchestration import apply_conviction_guardrails_to_horizons
 
     today = date.today()
     res = get_stored_research(ticker) or {}
@@ -108,8 +108,8 @@ def _save_prediction(ctx: RequestContext, ticker: str, pred: dict, model_label: 
 
 
 async def _chat_events(ctx, sid, text, tickers, history) -> AsyncIterator[dict]:
-    from web.chat.orchestration import chat_agent_run
-    from web.chat.stream import iter_events
+    from portfolio_agent.chat.orchestration import chat_agent_run
+    from portfolio_agent.chat.stream import iter_events
     answer, digests, model, failed = "", [], None, False
     async for kind, val in iter_events(lambda q: chat_agent_run(tickers, text, history, q, ctx.actor, ctx)):
         if kind in STEP_KINDS:
@@ -136,9 +136,9 @@ async def _chat_events(ctx, sid, text, tickers, history) -> AsyncIterator[dict]:
 
 
 async def _predict_events(ctx, sid, text, tickers) -> AsyncIterator[dict]:
-    from web.chat.orchestration import _extract_json, apex_run
-    from web.chat.plan import _build_plan
-    from web.chat.stream import iter_events
+    from portfolio_agent.chat.orchestration import _extract_json, apex_run
+    from portfolio_agent.chat.plan import _build_plan
+    from portfolio_agent.chat.stream import iter_events
     from portfolio_agent.tools.prediction_db import SHARED_SCOPES
 
     last_id, seen = None, []

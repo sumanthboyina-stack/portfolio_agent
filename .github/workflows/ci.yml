@@ -125,3 +125,17 @@ jobs:
           rules_file_name: .zap/rules.tsv
           cmd_options: -a
           allow_issue_writing: false
+
+  docker-build:        # the Dockerfiles and compose file are validated here (not buildable on the dev machine)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp deploy/.env.example .env
+      - run: docker compose config -q
+      - run: docker compose build
+      - name: api container passes its own healthcheck
+        run: |
+          docker compose run -d --name apex-api-smoke -e SESSION_SECRET=$(openssl rand -base64 48) -e ENTRA_CLIENT_ID=x -e ENTRA_CLIENT_SECRET=y -e ENTRA_METADATA_URL=https://login.example.test/.well-known/openid-configuration api
+          for i in $(seq 1 40); do [ "$(docker inspect -f '{{.State.Health.Status}}' apex-api-smoke)" = healthy ] && exit 0; sleep 3; done
+          docker logs apex-api-smoke; exit 1

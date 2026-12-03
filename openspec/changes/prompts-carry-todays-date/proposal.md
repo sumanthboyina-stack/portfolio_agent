@@ -21,5 +21,5 @@ A model knows nothing after its training data. The chat's system prompt and pred
 
 ## Impact
 
-- New `portfolio_agent/pipeline/prompt_date.py`; call sites in `web/chat/orchestration.py`, `pipeline/daily/{apex,fundamentals,research,news,risk_technical}.py`, `tools/news_filter.py`.
+- New `portfolio_agent/pipeline/prompt_date.py`; call sites in `portfolio_agent/chat/orchestration.py`, `pipeline/daily/{apex,fundamentals,research,news,risk_technical}.py`, `tools/news_filter.py`.
 - New `tests/test_prompt_date.py`, including a guard that fails when a pipeline prompt template is formatted without the date.

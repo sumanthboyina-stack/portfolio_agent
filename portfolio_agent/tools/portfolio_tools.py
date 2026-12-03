@@ -11,7 +11,7 @@ from google.adk.tools import ToolContext
 def _owner_from_tool_context(tool_context: Optional[ToolContext]) -> str | None:
     """
     The logged-in owner for this ADK run, if the session state carries one —
-    set server-side (see web/chat/orchestration.py's create_session(state=...)),
+    set server-side (see portfolio_agent/chat/orchestration.py's create_session(state=...)),
     never something the model can set itself. None outside a chat run (batch
     jobs, the Valuation page, etc.), where _load_portfolio() falls back to the
     single-portfolio/system-wide read.

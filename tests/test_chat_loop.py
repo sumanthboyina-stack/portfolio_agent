@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from web.chat import orchestration as orch
-from web.chat.loop_support import (
+from portfolio_agent.chat import orchestration as orch
+from portfolio_agent.chat.loop_support import (
     BUDGET_NOTE, DIGEST_MAX_CHARS, TOOL_RESULT_MAX_BYTES, ToolBudget, cap_tool_result, digest_tool_result, history_with_digests,
 )
 

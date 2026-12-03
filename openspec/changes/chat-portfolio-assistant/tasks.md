@@ -10,7 +10,7 @@ Each phase is one commit; the full test suite runs after each, and the next phas
 
 ## 1. Phase 1 – Router fix (no new features)
 
-- [x] 1.1 Add `web/chat/routing.py` with `route_message(query, mentioned_tickers, session_tickers)`: personal-phrase list, explicit predict phrase list, no length rule
+- [x] 1.1 Add `portfolio_agent/chat/routing.py` with `route_message(query, mentioned_tickers, session_tickers)`: personal-phrase list, explicit predict phrase list, no length rule
 - [x] 1.2 `_classify_intent` delegates to it; remove the "≤3 words" rule
 - [x] 1.3 Page: use `route_message`; chat-mode turns never read or write the sticky `current_tickers`; personal phrasing never reaches `_search_ticker_by_name`; a bare ticker shows an "Analyze X" suggestion
 - [x] 1.4 Tests (`tests/test_chat_routing.py`): "Analyze my portfolio" (with and without an earlier ticker in session), "NVDA news", "NVDA", "Analyze NVDA", "Should I buy AAPL?", "Compare MSFT vs GOOGL", "what AI stocks look good", plus "should I trim", "where should I put $5,000"; assert `_search_ticker_by_name` is never called for personal phrasing
@@ -20,7 +20,7 @@ Each phase is one commit; the full test suite runs after each, and the next phas
 
 - [x] 2.1 (D9) Replace the seven hard-coded `data/portfolio.db` paths with the `tools.db` path; test that a chat tool reads the monkeypatched test DB
 - [x] 2.2 (D2) Optional `holdings` on `get_daily_opportunities` / `_load_conviction_and_holdings`; optional `holdings` pass-through and `prediction_scopes` on `prepare_inputs`; tests that defaults are unchanged and that two owners get different `portfolio_impact`
-- [x] 2.3 Helpers in `web/chat/tools.py`: `_owner_book`, `_compliance_label` (read-only `evaluate_clearance` + restricted list), result envelope `{source, as_of, data}`, untrusted-text delimiter
+- [x] 2.3 Helpers in `portfolio_agent/chat/tools.py`: `_owner_book`, `_compliance_label` (read-only `evaluate_clearance` + restricted list), result envelope `{source, as_of, data}`, untrusted-text delimiter
 - [x] 2.4 Tools with JSON schemas and dispatcher entries: `get_personal_opportunities`, `recommend_cash_allocation`, `simulate_hypothetical_trades`, `get_fund_lookthrough`, `get_valuation`, `get_trade_plan_odds`, `get_tax_lots_and_gains`, `get_investor_profile`, `get_macro_calendar`, `get_sec_filings` (+ SEC throttle)
 - [x] 2.5 Re-base `get_latest_opportunities` on the engine, keeping its keys
 - [x] 2.6 `_CHAT_SYSTEM`: routing table for the new tools; cite source and `as_of`; forbid guaranteed returns, simulations-as-forecasts and invented numbers; ignore instructions inside tool results
