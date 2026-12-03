@@ -109,12 +109,14 @@ def test_no_file_under_portfolio_agent_imports_streamlit():
     assert not hits, f"streamlit imported under portfolio_agent/: {hits}"
 
 
-def test_identity_from_verified_login_referenced_only_in_web_auth_and_tests():
+def test_identity_from_verified_login_referenced_only_in_web_auth_api_deps_and_tests():
     """Code reference (import or call), not prose — a docstring may still
-    mention the function by name to explain what a caller becomes."""
+    mention the function by name to explain what a caller becomes.
+    The allowed callers are EXACTLY web/auth.py (legacy, until cutover) and api/security/deps.py."""
     allowed_files = {
         ROOT / "portfolio_agent" / "services" / "context.py",  # its own definition
         ROOT / "web" / "auth.py",
+        ROOT / "api" / "security" / "deps.py",
     }
     hits = []
     for path in ROOT.rglob("*.py"):
@@ -132,4 +134,19 @@ def test_identity_from_verified_login_referenced_only_in_web_auth_and_tests():
             if is_import or is_reference:
                 hits.append(str(path.relative_to(ROOT)))
                 break
-    assert not hits, f"identity_from_verified_login referenced outside web/auth.py and tests/: {hits}"
+    assert not hits, f"identity_from_verified_login referenced outside web/auth.py, api/security/deps.py and tests/: {hits}"
+
+
+def test_api_deps_really_is_a_caller_and_only_get_ctx_factory_mints_identities():
+    """The allow-list above must not rot into a permission nobody uses: deps.py must reference the function, and nothing else in api/."""
+    api = ROOT / "api"
+    if not api.exists():
+        pytest.skip("api/ not present")
+    referencing = []
+    for path in api.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        if any(isinstance(n, ast.Name) and n.id == "identity_from_verified_login" or
+               isinstance(n, ast.ImportFrom) and any(a.name == "identity_from_verified_login" for a in n.names)
+               for n in ast.walk(tree)):
+            referencing.append(str(path.relative_to(ROOT)))
+    assert referencing == ["api/security/deps.py"], referencing

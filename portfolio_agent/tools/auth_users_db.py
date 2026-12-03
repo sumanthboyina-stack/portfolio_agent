@@ -152,6 +152,17 @@ def list_users() -> list[AuthUser]:
     return [AuthUser.from_db_row(dict(r)) for r in rows]
 
 
+def get_user_by_id(user_id: int) -> AuthUser | None:
+    """
+    One auth_users row by primary key, or None. READ-ONLY (unlike resolve_login it never binds an identity or bumps
+    last_login_at) -- used by the API's periodic allow-list re-check of a live session. Returns disabled rows too; the
+    caller decides (it must treat disabled as "no access").
+    """
+    with _db() as conn:
+        row = conn.execute("SELECT * FROM auth_users WHERE id = ?", (user_id,)).fetchone()
+    return AuthUser.from_db_row(dict(row)) if row else None
+
+
 def resolve_login(issuer: str, subject: str, email: str | None) -> AuthUser | None:
     """
     The only path that turns a successful OIDC login into an app identity.

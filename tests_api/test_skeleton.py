@@ -8,6 +8,7 @@ import sys
 
 import pytest
 from fastapi import APIRouter
+from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
 
@@ -16,7 +17,7 @@ from api.main import create_app
 from api.schemas.base import ApiModel
 from api.security.headers import CSP
 from api.settings import Settings
-from tests_api.conftest import make_settings
+from tests_api.conftest import ORIGIN, csrf_headers, make_settings
 
 HEX32 = re.compile(r"[0-9a-f]{32}")
 
@@ -67,7 +68,7 @@ def test_404_is_problem_json_with_headers(client):
 
 
 def test_405_is_problem_json_and_keeps_allow(client):
-    r = client.post("/api/v1/health")
+    r = client.post("/api/v1/health", headers=csrf_headers(client))
     _assert_problem(r, 405)
     assert "GET" in r.headers["allow"]
 
@@ -126,12 +127,12 @@ def probe_app():
         return {"data": "x" * 5000}
 
     app.include_router(router)
-    with TestClient(app, raise_server_exceptions=False) as c:
+    with TestClient(app, base_url=ORIGIN, raise_server_exceptions=False) as c:
         yield c
 
 
 def test_422_validation_has_no_echoed_input(probe_app):
-    r = probe_app.post("/api/v1/_probe/validate", json={"qty": "SECRET-TOKEN-VALUE", "note": "x", "extra": 1})
+    r = probe_app.post("/api/v1/_probe/validate", json={"qty": "SECRET-TOKEN-VALUE", "note": "x", "extra": 1}, headers=csrf_headers(probe_app))
     body = _assert_problem(r, 422)
     assert body["title"] == "Validation failed"
     assert body["errors"] and all(set(e) == {"loc", "msg", "type"} for e in body["errors"])
@@ -183,12 +184,12 @@ DOC_PATHS = ["/docs", "/redoc", "/openapi.json", "/api/v1/docs", "/api/v1/redoc"
 @pytest.mark.parametrize("env", ["prod", "test"])
 @pytest.mark.parametrize("path", DOC_PATHS)
 def test_no_docs_outside_dev(env, path):
-    with TestClient(create_app(make_settings(env=env, allowed_origins=["https://testserver"])), raise_server_exceptions=False) as c:
+    with TestClient(create_app(make_settings(env=env)), base_url=ORIGIN, raise_server_exceptions=False) as c:
         assert c.get(path).status_code == 404
 
 
 def test_docs_served_in_dev_with_relaxed_csp_only_on_docs_pages():
-    with TestClient(create_app(make_settings(env="dev")), raise_server_exceptions=False) as c:
+    with TestClient(create_app(make_settings(env="dev")), base_url=ORIGIN, raise_server_exceptions=False) as c:
         assert c.get("/api/v1/openapi.json").status_code == 200
         docs = c.get("/api/v1/docs")
         assert docs.status_code == 200 and "cdn.jsdelivr.net" in docs.headers["content-security-policy"]
@@ -264,8 +265,8 @@ def test_bad_settings_are_rejected(kw):
 
 
 def test_secrets_are_not_printed():
-    s = Settings(env="test", entra_client_secret="s3cr3t-value", session_secret="another-secret")
-    assert "s3cr3t-value" not in repr(s) and "another-secret" not in repr(s) and "s3cr3t-value" not in str(s.model_dump())
+    s = Settings(env="test", entra_client_secret="s3cr3t-value", session_secret="another-secret-value-that-is-long-enough-123")
+    assert "s3cr3t-value" not in repr(s) and "another-secret-value" not in repr(s) and "s3cr3t-value" not in str(s.model_dump())
 
 
 # ── models + layering ────────────────────────────────────────────────────────
@@ -280,6 +281,8 @@ def test_api_models_forbid_extra_fields():
 def test_every_declared_route_has_a_response_model(app):
     for r in app.routes:
         if getattr(r, "path", "").startswith("/api/v1/") and getattr(r, "methods", None):
+            if r.response_class is RedirectResponse:   # login / callback answer with a 302, not a body
+                continue
             assert r.response_model is not None, r.path
 
 

@@ -7,6 +7,7 @@ uvicorn==0.46.0
 pydantic==2.12.5
 pydantic-settings==2.14.1
 Authlib==1.7.2
+joserfc==1.6.5
 cryptography==48.0.0
 httpx==0.28.1
 slowapi==0.1.9

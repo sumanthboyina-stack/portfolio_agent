@@ -54,6 +54,13 @@ class Settings(BaseSettings):
             out.append(f"{u.scheme}://{u.netloc}")
         return out
 
+    @field_validator("session_secret")
+    @classmethod
+    def _secret_is_long_enough(cls, v: SecretStr | None) -> SecretStr | None:
+        if v is not None and len(v.get_secret_value()) < 32:
+            raise ValueError("SESSION_SECRET must be at least 32 characters")
+        return v
+
     @model_validator(mode="after")
     def _prod_is_strict(self) -> "Settings":
         if self.env == "prod":
@@ -66,6 +73,23 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.env == "dev"
+
+    @property
+    def auth_configured(self) -> bool:
+        return all([self.entra_client_id, self.entra_client_secret, self.entra_metadata_url, self.auth_redirect_uri])
+
+    def require_auth_config(self) -> None:
+        """Fail fast at startup in prod: a half-configured login must not silently boot."""
+        missing = [n for n, v in [("ENTRA_CLIENT_ID", self.entra_client_id), ("ENTRA_CLIENT_SECRET", self.entra_client_secret),
+                                  ("ENTRA_METADATA_URL", self.entra_metadata_url), ("AUTH_REDIRECT_URI", self.auth_redirect_uri),
+                                  ("SESSION_SECRET", self.session_secret)] if not v]
+        if missing:
+            raise RuntimeError(f"missing required settings: {', '.join(missing)}")
+        redirect = urlsplit(self.auth_redirect_uri or "")
+        if redirect.scheme != "https" or redirect.path != "/api/v1/auth/callback" or redirect.query or redirect.fragment:
+            raise RuntimeError("AUTH_REDIRECT_URI must be https://<host>/api/v1/auth/callback")
+        if f"{redirect.scheme}://{redirect.netloc}" not in self.allowed_origins:
+            raise RuntimeError("AUTH_REDIRECT_URI's origin must be listed in ALLOWED_ORIGINS")
 
 
 @lru_cache

@@ -10,24 +10,54 @@ if str(ROOT) not in sys.path:
 import pytest
 from fastapi.testclient import TestClient
 
+import portfolio_agent.tools.db as db_module
 from api.main import create_app
 from api.settings import Settings
+from tests_api import idp as idp_mod
 
 TEST_HOST = "testserver"
+ORIGIN = f"https://{TEST_HOST}"
+SESSION_SECRET = "s" * 40
 
 
 def make_settings(**kw) -> Settings:
-    base = dict(env="test", allowed_hosts=[TEST_HOST], allowed_origins=[f"http://{TEST_HOST}"])
+    base = dict(env="test", allowed_hosts=[TEST_HOST], allowed_origins=[ORIGIN],
+                entra_client_id=idp_mod.CLIENT_ID, entra_client_secret="client-secret-value-xyz",
+                entra_metadata_url=idp_mod.METADATA_URL, auth_redirect_uri=idp_mod.REDIRECT_URI, session_secret=SESSION_SECRET)
     base.update(kw)
     return Settings(**base)
 
 
+@pytest.fixture(autouse=True)
+def _isolated_db(tmp_path, monkeypatch):
+    """Every API test runs against its own throw-away SQLite file, never data/portfolio.db."""
+    monkeypatch.setattr(db_module, "DB_PATH", tmp_path / "api_test.db")
+
+
 @pytest.fixture
-def app():
-    return create_app(make_settings())
+def idp():
+    return idp_mod.FakeIdp()
+
+
+@pytest.fixture
+def app(idp):
+    return create_app(make_settings(), oidc_transport=idp.transport)
+
+
+def _client(app):
+    # https base_url: the __Host- cookies are Secure, so the cookie jar only sends them over https.
+    return TestClient(app, base_url=ORIGIN, raise_server_exceptions=False, follow_redirects=False)
 
 
 @pytest.fixture
 def client(app):
-    with TestClient(app, raise_server_exceptions=False) as c:
+    with _client(app) as c:
         yield c
+
+
+def csrf_headers(client, *, origin: str = ORIGIN) -> dict[str, str]:
+    """Do what the SPA does: GET /auth/me (sets the __Host-csrf cookie, even on its 401) and echo the cookie in X-CSRF-Token."""
+    client.get("/api/v1/auth/me")
+    token = client.cookies.get("__Host-csrf")
+    assert token, "server did not issue a CSRF cookie"
+    return {"Origin": origin, "X-CSRF-Token": token}

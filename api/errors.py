@@ -51,6 +51,16 @@ class ProblemException(Exception):
         self.headers = headers
 
 
+class BadRequest(ProblemException):
+    status = 400
+    type_ = "urn:apex:problem:bad-request"
+
+
+class ServiceUnavailable(ProblemException):
+    status = 503
+    type_ = "urn:apex:problem:unavailable"
+
+
 class Conflict(ProblemException):
     status = 409
     type_ = "urn:apex:problem:conflict"
