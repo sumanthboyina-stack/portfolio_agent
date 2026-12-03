@@ -98,6 +98,9 @@ def seed() -> None:
     db_module.DB_PATH = Path(path)
     for email, (_sub, _name, role, owner) in USERS.items():
         auth_users_db.invite_user(email, owner=owner, role=role)
+    from scripts.dev_seed import seed_all
+
+    seed_all({"member": "dev-alice", "admin": "dev-admin"})
     print(f"dev database: {path}")
 
 

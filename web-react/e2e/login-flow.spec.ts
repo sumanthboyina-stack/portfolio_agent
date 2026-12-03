@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-const IDP = 'http://127.0.0.1:9100';
+const IDP = `http://127.0.0.1:${process.env['IDP_PORT'] ?? '9100'}`;
 
 async function signInAs(email: string) {
-  const r = await fetch(`${IDP}/_as`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+  const r = await fetch(`${IDP}/_as`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
   expect(r.ok).toBe(true);
 }
 

@@ -9,9 +9,14 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
-    port: 5173,
+    port: Number(process.env.WEB_PORT ?? 5173),
     strictPort: true,
-    proxy: { '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:8000', changeOrigin: false } },
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? `http://localhost:${process.env.API_PORT ?? 8000}`,
+        changeOrigin: false,
+      },
+    },
   },
   build: { sourcemap: false, target: 'es2022' },
   test: {
