@@ -1,0 +1,16 @@
+# API / BFF dependencies (Phase 1+). requirements.txt is left unchanged until cutover; the API also needs the core
+# library's own requirements (pip install -r requirements.txt) because api/ imports portfolio_agent.
+# Every version is pinned (the exact versions the API test-suite ran against).
+fastapi==0.136.1
+starlette==0.52.1
+uvicorn==0.46.0
+pydantic==2.12.5
+pydantic-settings==2.14.1
+Authlib==1.7.2
+cryptography==48.0.0
+httpx==0.28.1
+slowapi==0.1.9
+limits==5.8.0
+sse-starlette==3.4.4
+python-multipart==0.0.28
+anyio==4.13.0
