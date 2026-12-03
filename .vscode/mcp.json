@@ -1,12 +1,16 @@
 {
+  "inputs": [
+    { "type": "promptString", "id": "alpaca-api-key", "description": "Alpaca API key", "password": true },
+    { "type": "promptString", "id": "alpaca-secret-key", "description": "Alpaca secret key", "password": true }
+  ],
   "servers": {
     "alpaca": {
       "type": "stdio",
       "command": "uvx",
       "args": ["alpaca-mcp-server"],
       "env": {
-        "ALPACA_API_KEY": "PKUEZVZVIV2UDNCA4I4K6THVF6",
-        "ALPACA_SECRET_KEY": "2wxBsEtboLvXh9nzYkMQRNaLxQ6mjtzkGo2Sabx7GigM"
+        "ALPACA_API_KEY": "${input:alpaca-api-key}",
+        "ALPACA_SECRET_KEY": "${input:alpaca-secret-key}"
       }
     }
   }
