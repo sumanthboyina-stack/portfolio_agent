@@ -31,8 +31,7 @@ def _app():
 def _isolated_db(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
     monkeypatch.setattr(db_module, "DB_PATH", db_path)
-    import web.data.validation as v
-    monkeypatch.setattr(v, "_DB", db_path)
+    import portfolio_agent.services.views.validation_view as v
     v._price_cache.clear()
     from portfolio_agent.tools.prediction_db import _db
     with _db():          # creates the schema, as the running app has
@@ -103,7 +102,7 @@ def test_page_renders_four_cards_banner_and_charts_from_the_scorecard():
 
 def test_every_card_number_is_the_scorecards_number():
     _insert_rows()
-    from web.data.validation import _load_evaluated_predictions_df, build_scorecards
+    from portfolio_agent.services.views.validation_view import _load_evaluated_predictions_df, build_scorecards
     from portfolio_agent.tools import validation_scorecard as scorecard_mod
     card = build_scorecards(_load_evaluated_predictions_df(segment="All"), use_prices=False)[5]
     at = _run(AppTest.from_function(_app, default_timeout=120))

@@ -34,8 +34,7 @@ def _app():
 def _isolated_db(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
     monkeypatch.setattr(db_module, "DB_PATH", db_path)
-    import web.data.validation as v
-    monkeypatch.setattr(v, "_DB", db_path)
+    import portfolio_agent.services.views.validation_view as v
     v._price_cache.clear()
     from portfolio_agent.tools.prediction_db import _db
     with _db():

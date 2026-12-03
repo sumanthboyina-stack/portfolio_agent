@@ -23,15 +23,13 @@ import portfolio_agent.tools.db as db_module
 from portfolio_agent.services import account_service
 from portfolio_agent.services.context import RequestContext, _mint_identity_for_tests, local_context
 from portfolio_agent.tools.prediction_db import SCOPE_PRIVATE, SCOPE_SHARED
-from web.data.predictions import _load_predictions, _personal_overlay
+from portfolio_agent.services.views.predictions_view import _load_predictions, _personal_overlay
 
 
 @pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
     monkeypatch.setattr(db_module, "DB_PATH", db_path)
-    import web.lib as weblib
-    monkeypatch.setattr(weblib, "_DB", db_path)
 
 
 def _insert_prediction(scope: str, *, ticker: str = "AAPL", owner_scope: str | None = None,

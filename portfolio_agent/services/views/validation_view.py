@@ -35,18 +35,17 @@ and challenger shadow rows appear only when the caller asks for them.
 
 from __future__ import annotations
 
-import sqlite3
-import sys
-from pathlib import Path
-
-_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT))
-
 import pandas as pd
 
 from portfolio_agent.tools.prediction_db import LATEST_EDGES_ONLY, LEGACY_REVIEW_SCOPES, VALIDATION_ROLES, role_clause, scope_clause
 
-_DB = _ROOT / "data" / "portfolio.db"
+from portfolio_agent.tools import db as _dbmod
+from portfolio_agent.tools.db import db_conn as _conn
+
+
+def _db_exists() -> bool:
+    """The app DB file is looked up at call time so a test can point db.DB_PATH at a temp DB."""
+    return _dbmod.DB_PATH.exists()
 
 
 def _load_metric_series(
@@ -57,7 +56,7 @@ def _load_metric_series(
     roles: tuple[str, ...] = VALIDATION_ROLES,
 ) -> pd.DataFrame:
     """Per-prediction brier_score + log_loss for evaluated rows, optionally filtered by segment."""
-    if not _DB.exists():
+    if not _db_exists():
         return pd.DataFrame()
 
     my_tickers = sorted(set(portfolio_tickers or []) | set(watchlist_tickers or []))
@@ -81,8 +80,7 @@ def _load_metric_series(
 
     _sc, _sp = scope_clause(LEGACY_REVIEW_SCOPES)
     _rc, _rp = role_clause(roles)
-    with sqlite3.connect(str(_DB)) as conn:
-        conn.row_factory = sqlite3.Row
+    with _conn() as conn:
         rows = conn.execute(f"""
             SELECT as_of_date AS prediction_date, evaluated_at, ticker, horizon_days,
                    brier_score, log_loss,
@@ -132,11 +130,11 @@ def _load_watchlist_tickers(ctx) -> list[str]:
 
 def _get_model_names(*, roles: tuple[str, ...] = VALIDATION_ROLES) -> list[str]:
     """Return distinct model_name values from predictions table, sorted by count desc."""
-    if not _DB.exists():
+    if not _db_exists():
         return []
     _sc, _sp = scope_clause(LEGACY_REVIEW_SCOPES)
     _rc, _rp = role_clause(roles)
-    with sqlite3.connect(str(_DB)) as conn:
+    with _conn() as conn:
         rows = conn.execute(
             f"""SELECT model_name, COUNT(*) as cnt FROM predictions
                WHERE model_name IS NOT NULL
@@ -162,7 +160,7 @@ def _compute_filtered_metrics(
     filtered by model_name list and/or prediction segment (Portfolio / Watchlist /
     New Opportunities).
     """
-    if not _DB.exists():
+    if not _db_exists():
         return []
     model_clause = ""
     model_params: list = []
@@ -225,8 +223,7 @@ def _compute_filtered_metrics(
           {seg_clause}
         GROUP BY horizon_days
     """
-    with sqlite3.connect(str(_DB)) as conn:
-        conn.row_factory = sqlite3.Row
+    with _conn() as conn:
         rows = conn.execute(sql, params).fetchall()
     return [dict(r) for r in rows]
 
@@ -245,11 +242,10 @@ def _load_rolling_metrics_series(segment: str = "All") -> pd.DataFrame:
     'all' / 'portfolio' / 'watchlist' / 'opportunity' bucket
     recompute_rolling_metrics() writes per (horizon, lookback, version).
     """
-    if not _DB.exists():
+    if not _db_exists():
         return pd.DataFrame()
     bucket = _SEGMENT_TO_BUCKET.get(segment, "all")
-    with sqlite3.connect(str(_DB)) as conn:
-        conn.row_factory = sqlite3.Row
+    with _conn() as conn:
         rows = conn.execute("""
             SELECT metric_date, horizon_days, segment, lookback_days,
                    directional_accuracy, in_range_pct, mean_excess_return,
@@ -294,7 +290,7 @@ def _load_evaluated_predictions_df(
     equity-curve views don't depend on the probability-distribution columns
     and would otherwise silently drop older or distribution-less predictions.
     """
-    if not _DB.exists():
+    if not _db_exists():
         return pd.DataFrame()
 
     my_tickers = sorted(set(portfolio_tickers or []) | set(watchlist_tickers or []))
@@ -327,8 +323,7 @@ def _load_evaluated_predictions_df(
         clauses.append("trigger_type = 'trending_opportunity'")
 
     where = "WHERE " + " AND ".join(clauses)
-    with sqlite3.connect(str(_DB)) as conn:
-        conn.row_factory = sqlite3.Row
+    with _conn() as conn:
         rows = conn.execute(f"""
             SELECT id, as_of_date, evaluation_date, evaluated_at, ticker, horizon_days,
                    recommendation, outcome, actual_return, excess_return, benchmark_return,
@@ -708,7 +703,7 @@ def _add_portfolio_benchmark(curve_df: pd.DataFrame) -> pd.DataFrame:
     if curve_df.empty:
         return curve_df
     from portfolio_agent.tools.holdings_db import get_price_history
-    from web.data.performance import build_trend_series
+    from portfolio_agent.services.views.performance_view import build_trend_series
 
     series = build_trend_series(get_price_history())
     out = curve_df.copy()

@@ -16,9 +16,8 @@ def _now() -> str:
 
 
 def _get_conn() -> sqlite3.Connection:
-    c = sqlite3.connect(str(_DB), timeout=10, check_same_thread=False)
-    c.row_factory = sqlite3.Row
-    return c
+    from portfolio_agent.tools.db import open_connection
+    return open_connection(_DB, check_same_thread=False)
 
 
 def ensure_tables() -> None:

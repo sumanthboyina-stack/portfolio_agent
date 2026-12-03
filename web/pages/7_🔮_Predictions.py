@@ -12,12 +12,12 @@ import streamlit as st
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 
+from portfolio_agent.tools import db as _db_mod
 from web.styles import inject_global_css, page_header, section_title, section_tile, top_nav, material, icon_html
-from web.data.predictions import _latest_as_of_date, _load_edge_data, _load_predictions
+from portfolio_agent.services.views.predictions_view import _latest_as_of_date, _load_edge_data, _load_predictions
 from web.components.predictions_cards import render_action_items, render_all_predictions, render_drill_down, render_system_strip
 from web.components.valuation_detail import render_valuation_screen
 
-_DB = _ROOT / "data" / "portfolio.db"
 
 from web.auth import current_context, require_login
 
@@ -29,7 +29,7 @@ top_nav("predictions")
 
 # ── Main page ─────────────────────────────────────────────────────────────────
 
-if not _DB.exists():
+if not _db_mod.DB_PATH.exists():
     page_header("Predictions", icon="insights")
     st.warning("Database not found. Run `python main.py --daily` to initialise it.", icon=material("warning"))
     st.stop()
@@ -149,7 +149,7 @@ else:
 if not df_portfolio.empty:
     from portfolio_agent.services.account_service import list_holdings_for
     from portfolio_agent.tools.watchlist_db import load_watchlist_tickers_for
-    from web.data.predictions import _personal_overlay
+    from portfolio_agent.services.views.predictions_view import _personal_overlay
 
     _my_tickers = {str(h["ticker"]).upper() for h in list_holdings_for(_ctx)} | {
         t.upper() for t in load_watchlist_tickers_for(_ctx)

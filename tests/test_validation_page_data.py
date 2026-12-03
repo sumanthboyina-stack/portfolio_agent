@@ -23,7 +23,7 @@ import portfolio_agent.tools.db as db_module
 from portfolio_agent.services import account_service
 from portfolio_agent.services.context import RequestContext, _mint_identity_for_tests, local_context
 from portfolio_agent.tools.prediction_db import SCOPE_LEGACY, SCOPE_PRIVATE, SCOPE_SHARED
-from web.data.validation import (
+from portfolio_agent.services.views.validation_view import (
     _add_streak_ids,
     _calibration_headline,
     _get_model_names,
@@ -45,8 +45,7 @@ from web.data.validation import (
 def _isolated_db(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
     monkeypatch.setattr(db_module, "DB_PATH", db_path)
-    import web.data.validation as v
-    monkeypatch.setattr(v, "_DB", db_path)
+    import portfolio_agent.services.views.validation_view as v
 
 
 def _insert_prediction(scope: str, *, ticker: str = "AAPL", model_name: str = "claude", **overrides) -> None:
@@ -89,7 +88,7 @@ def test_load_metric_series_includes_legacy_but_not_private():
 
 
 def test_compute_filtered_metrics_excludes_private_predictions():
-    from web.data.validation import _compute_filtered_metrics
+    from portfolio_agent.services.views.validation_view import _compute_filtered_metrics
     _insert_prediction(SCOPE_SHARED, ticker="AAPL")
     _insert_prediction(SCOPE_PRIVATE, ticker="TSLA")
 
@@ -340,7 +339,7 @@ def test_load_evaluated_predictions_df_carries_columns_the_metrics_need():
 
 
 def test_build_horizon_reports_is_per_horizon_with_streak_n_and_mocked_prices():
-    from web.data.validation import build_horizon_reports
+    from portfolio_agent.services.views.validation_view import build_horizon_reports
     df = pd.concat([_eval_df(6, 5), _eval_df(4, 21)], ignore_index=True)
     calls = []
 
@@ -357,7 +356,7 @@ def test_build_horizon_reports_is_per_horizon_with_streak_n_and_mocked_prices():
 
 
 def test_build_horizon_reports_degrades_when_fetch_raises_or_prices_off_or_empty():
-    from web.data.validation import build_horizon_reports
+    from portfolio_agent.services.views.validation_view import build_horizon_reports
     df = _eval_df(6, 5)
 
     def boom(*a):
@@ -369,7 +368,7 @@ def test_build_horizon_reports_degrades_when_fetch_raises_or_prices_off_or_empty
 
 
 def test_load_price_history_caches_successes_but_not_failures():
-    import web.data.validation as v
+    import portfolio_agent.services.views.validation_view as v
     v._price_cache.clear()
     n_calls = {"ok": 0, "bad": 0}
 
@@ -504,7 +503,7 @@ def test_interval_tier_uses_the_null_value():
 
 
 def test_build_horizon_reports_includes_ranking_and_flat_diagnostic():
-    from web.data.validation import build_horizon_reports
+    from portfolio_agent.services.views.validation_view import build_horizon_reports
     rep = build_horizon_reports(_eval_df(6, 5), use_prices=False)[5]
     assert rep["ranking"]["n_rows"] == 6 and "p_up" in rep["ranking"]["auc"]
     assert rep["flat_diagnostic"]["n_rows"] == 6

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import html as _html
 import json
-import sqlite3
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -69,17 +68,8 @@ def _build_plan(ticker: str) -> dict:
 
     news_data = []
     try:
-        cutoff = (date.today() - timedelta(days=7)).isoformat()
-        conn = sqlite3.connect(str(_ROOT / "data" / "portfolio.db"))
-        conn.row_factory = sqlite3.Row
-        rows_news = conn.execute(
-            """SELECT date, headline_1, headline_2, sentiment, sentiment_score, top_themes, trending
-               FROM news_daily_update WHERE ticker=? AND date>=? AND row_type='ticker'
-               ORDER BY date DESC""",
-            [ticker, cutoff],
-        ).fetchall()
-        news_data = [dict(r) for r in rows_news]
-        conn.close()
+        from portfolio_agent.services.views.chat_context_view import recent_ticker_news
+        news_data = recent_ticker_news(ticker, days=7)
         cnt = len(news_data)
         if cnt > 0:
             plan["sources"].append({"icon": "check_circle", "label": "News (7d)",

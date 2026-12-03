@@ -2,7 +2,7 @@
 Validation by prediction_role — which model-selection path produced a row
 (champion / fallback / challenger / legacy_random; see prediction_db.ROLE_*).
 
-Pure functions over an evaluated-rows frame (web.data.validation.
+Pure functions over an evaluated-rows frame (portfolio_agent.services.views.validation_view.
 _load_evaluated_predictions_df with roles=REVIEW_ROLES): no DB, no network, no
 Streamlit. Every number comes from the existing yardsticks —
 validation_metrics.compare_predictors and probability_baselines — run one

@@ -17,14 +17,14 @@ the Phase 2 report's inventory for what still reads the unscoped path.
 from __future__ import annotations
 
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
 from portfolio_agent.domain import LOCAL_OWNER
-from portfolio_agent.tools.db import DB_PATH, db_conn, migrate_columns
+from portfolio_agent.tools.db import DB_PATH, db_conn, migrate_columns, open_connection
 
 _LEGACY_YAML = Path(__file__).resolve().parents[2] / "config" / "watchlist.yaml"
 
@@ -155,7 +155,7 @@ def watchlist_db_status(tickers: list[str]) -> dict[str, dict]:
     status = {t: {"fund": False, "res": False, "pred": False} for t in tickers}
     ph = ",".join("?" * len(tickers))
     try:
-        with sqlite3.connect(str(DB_PATH)) as c:
+        with closing(open_connection(DB_PATH)) as c:
             for t in c.execute(
                 f"SELECT DISTINCT ticker FROM fundamentals WHERE ticker IN ({ph})", tickers
             ).fetchall():

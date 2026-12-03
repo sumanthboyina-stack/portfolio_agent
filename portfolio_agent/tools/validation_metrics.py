@@ -453,7 +453,7 @@ def effective_sample(df: pd.DataFrame, streak_n: Optional[int] = None) -> dict:
     """
     raw N / streak N / non-overlapping N for one horizon, plus directional
     accuracy and its Wilson 95% CI on the non-overlapping subset. `streak_n`
-    comes from web.data.validation._add_streak_ids (the existing streak
+    comes from portfolio_agent.services.views.validation_view._add_streak_ids (the existing streak
     logic); it is passed in rather than reimplemented here. Also returns the
     kept (non-overlapping) rows so baselines can be recomputed on them.
     """

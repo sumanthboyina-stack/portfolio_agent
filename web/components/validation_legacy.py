@@ -24,7 +24,7 @@ import pandas as pd
 import streamlit as st
 
 from web.styles import material, fmt_pct, section_tile
-from web.data.validation import (
+from portfolio_agent.services.views.validation_view import (
     _add_index_benchmarks,
     _add_portfolio_benchmark,
     _add_streak_ids,

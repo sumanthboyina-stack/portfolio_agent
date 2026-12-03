@@ -20,7 +20,7 @@ from web.styles import (
     badge_html, ticker_label, score_color, SUCCESS, WARNING, NEUTRAL, PRIMARY, PRIMARY_LIGHT,
 )
 from web.data.watchlist import load_watchlist_tickers, add_tickers
-from web.data.predictions import _load_predictions
+from portfolio_agent.services.views.predictions_view import _load_predictions
 from web.components.predictions_cards import render_action_items, render_all_predictions, render_drill_down
 from portfolio_agent.tools.opportunity_engine import (
     get_daily_opportunities, get_opportunity_history, latest_trending_opportunity_date,

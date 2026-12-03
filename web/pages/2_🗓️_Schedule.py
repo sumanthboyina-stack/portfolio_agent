@@ -6,7 +6,6 @@ import json
 import os
 import re
 import signal
-import sqlite3
 import subprocess
 import sys
 import time
@@ -28,7 +27,6 @@ from web.styles import (
 _LOGS = _ROOT / "logs"
 _MAIN = _ROOT / "main.py"
 _CP   = _ROOT / "data" / "batch_checkpoint.json"
-_DB   = _ROOT / "data" / "portfolio.db"
 _LOGS.mkdir(parents=True, exist_ok=True)
 
 from web.auth import current_context, current_user, require_login
@@ -86,62 +84,9 @@ def _to_local(utc_str: str) -> str:
 
 
 from web.lib import pid_alive as _is_pid_alive
-
-
-def _db_conn() -> sqlite3.Connection | None:
-    if not _DB.exists():
-        return None
-    try:
-        conn = sqlite3.connect(str(_DB), timeout=5, check_same_thread=False)
-        conn.row_factory = sqlite3.Row
-        return conn
-    except Exception:
-        return None
-
-
-def _load_run_from_db(run_id: str) -> dict | None:
-    """Return run + phase rows from DB, or None if not found."""
-    conn = _db_conn()
-    if conn is None:
-        return None
-    try:
-        run = conn.execute(
-            "SELECT * FROM pipeline_runs WHERE run_id = ?", (run_id,)
-        ).fetchone()
-        if run is None:
-            return None
-        phases = conn.execute(
-            "SELECT * FROM pipeline_phase_progress WHERE run_id = ?", (run_id,)
-        ).fetchall()
-        return {"run": dict(run), "phases": {p["phase"]: dict(p) for p in phases}}
-    except Exception:
-        return None
-    finally:
-        conn.close()
-
-
-def _load_db_runs(limit: int = 40) -> list[dict]:
-    """Return recent pipeline runs from DB, newest first."""
-    conn = _db_conn()
-    if conn is None:
-        return []
-    try:
-        rows = conn.execute(
-            "SELECT * FROM pipeline_runs ORDER BY started_at DESC LIMIT ?", (limit,)
-        ).fetchall()
-        result = []
-        for row in rows:
-            rd = dict(row)
-            phases = conn.execute(
-                "SELECT * FROM pipeline_phase_progress WHERE run_id = ?", (rd["run_id"],)
-            ).fetchall()
-            rd["phases"] = {p["phase"]: dict(p) for p in phases}
-            result.append(rd)
-        return result
-    except Exception:
-        return []
-    finally:
-        conn.close()
+from portfolio_agent.services.views.pipeline_runs_view import (
+    last_run_per_job_type, load_run, metrics_prediction_counts_by_date, recent_runs,
+)
 
 
 def _start_job(flag: str) -> tuple[int, Path, str]:
@@ -872,7 +817,7 @@ if st.session_state.active_pid:
     pid_done = not _is_pid_alive(st.session_state.active_pid)
     # DB is the most reliable — if run_id is marked completed/error, job is done
     db_done = False
-    _active_run = _load_run_from_db(st.session_state.get("active_run_id") or "")
+    _active_run = load_run(st.session_state.get("active_run_id") or "")
     if _active_run:
         db_done = _active_run["run"].get("status") in ("completed", "degraded", "error")
     # Log check always runs — most reliable completion signal
@@ -1012,20 +957,7 @@ _SCHEDULE_DEF = [
 ]
 
 # Last run per job_type
-_last_per_job: dict = {}
-try:
-    from portfolio_agent.tools.db import db_conn as _dbc2
-    with _dbc2(_DB) as _c2:
-        _jrows = _c2.execute("""
-            SELECT p.job_type, p.started_at, p.finished_at, p.status
-            FROM pipeline_runs p
-            JOIN (SELECT job_type, MAX(started_at) mx FROM pipeline_runs GROUP BY job_type) m
-              ON p.job_type=m.job_type AND p.started_at=m.mx
-        """).fetchall()
-        for _r in _jrows:
-            _last_per_job[_r[0]] = dict(_r)
-except Exception:
-    pass
+_last_per_job: dict = last_run_per_job_type()
 
 # Find the single most-recently-run job_type across all batches
 _latest_jt = None
@@ -1152,7 +1084,7 @@ if active_log_path and active_log_path.exists():
                 st.caption(active_log_path.name)
     # ── Progress tracker — prefer DB (real-time) over log parsing ────────────
     _active_run_id = st.session_state.get("active_run_id")
-    _db_run = _load_run_from_db(_active_run_id) if _active_run_id else None
+    _db_run = load_run(_active_run_id) if _active_run_id else None
     if _db_run and _db_run["phases"]:
         _render_progress_parsed(_db_to_parsed(_db_run), st.session_state.active_job or "daily")
     else:
@@ -1217,21 +1149,7 @@ _BATCH_LABEL = {
 }
 
 # Pre-fetch metrics_rolling: metric_date → {horizon_days: num_predictions}
-_metrics_by_date: dict = {}
-try:
-    with _dbc2(_DB) as _mc:
-        _mrows = _mc.execute("""
-            SELECT metric_date, horizon_days, num_predictions
-            FROM metrics_rolling WHERE lookback_days=90 AND bucket_edges_version = (
-                SELECT MAX(m2.bucket_edges_version) FROM metrics_rolling m2 WHERE m2.metric_date = metrics_rolling.metric_date
-                AND m2.horizon_days = metrics_rolling.horizon_days AND m2.segment = metrics_rolling.segment
-                AND m2.lookback_days = metrics_rolling.lookback_days)
-        """).fetchall()
-        for _mr in _mrows:
-            _d = _mr[0]
-            _metrics_by_date.setdefault(_d, {})[_mr[1]] = _mr[2]
-except Exception:
-    pass
+_metrics_by_date: dict = metrics_prediction_counts_by_date()
 
 def _run_summary(phases: dict, job_type: str,
                  log_phase_counts: dict | None = None,
@@ -1318,7 +1236,7 @@ def _run_duration(started: str, finished: str) -> str:
 
 
 # DB runs — primary source
-_db_all = _load_db_runs(limit=40)
+_db_all = recent_runs(limit=40)
 _db_run_ids = {r["run_id"] for r in _db_all}
 
 # Legacy log runs — only include those NOT already in DB

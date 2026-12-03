@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -15,6 +14,7 @@ from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode, DataReturnMode
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 
+from portfolio_agent.services.views import database_view as dbv
 from web.styles import (
     section_tile,
     inject_global_css, page_header, section_title, top_nav, ticker_label,
@@ -22,38 +22,8 @@ from web.styles import (
     icon_html, material, status_dot_html, fmt_money, fmt_pct,
 )
 
-_DB    = _ROOT / "data" / "portfolio.db"
 _TODAY = date.today().isoformat()
 
-
-def _available_dates() -> list[str]:
-    """Return all distinct dates that have data across the main tables, newest first."""
-    if not _DB.exists():
-        return [_TODAY]
-    queries = [
-        "SELECT DISTINCT DATE(as_of_date)   FROM fundamentals",
-        "SELECT DISTINCT DATE(as_of_date)     FROM news_daily_update",
-        "SELECT DISTINCT DATE(as_of_date)     FROM research",
-        "SELECT DISTINCT DATE(as_of_date)    FROM predictions",
-        "SELECT DISTINCT DATE(as_of_date)    FROM holdings",
-        "SELECT DISTINCT DATE(metric_date)   FROM metrics_rolling",
-    ]
-    dates: set[str] = set()
-    try:
-        c = sqlite3.connect(str(_DB))
-        for q in queries:
-            try:
-                for row in c.execute(q).fetchall():
-                    if row[0]:
-                        dates.add(row[0])
-            except Exception:
-                pass
-        c.close()
-    except Exception:
-        pass
-    if not dates:
-        return [_TODAY]
-    return sorted(dates, reverse=True)
 
 from web.auth import current_context, current_user, require_login
 
@@ -71,12 +41,12 @@ if not current_user().is_admin:
     st.error("Admin only.")
     st.stop()
 
-if not _DB.exists():
+if not dbv.db_exists():
     page_header("Database", icon="database")
     st.warning("Database not found. Run `python main.py --daily` to initialise it.", icon=material("warning"))
     st.stop()
 
-_avail_dates = _available_dates()
+_avail_dates = dbv.available_dates()
 _min_date = date.fromisoformat(_avail_dates[-1]) if _avail_dates else date.today()
 _max_date = date.today()
 
@@ -168,43 +138,6 @@ def _to_local(utc_str: str) -> str:
         return (utc_str or "")[:19].replace("T", " ")
 
 
-from web.lib import db_conn as _conn
-
-
-def _count_for(table: str, date_col: str, date_from: str, date_to: str,
-               extra_where: str = "") -> int:
-    """Count rows between date_from and date_to (inclusive) in a table."""
-    try:
-        where = f"DATE({date_col}) BETWEEN ? AND ?"
-        if extra_where:
-            where = f"{where} AND {extra_where}"
-        with _conn() as c:
-            return c.execute(
-                f"SELECT COUNT(*) FROM {table} WHERE {where}", [date_from, date_to]
-            ).fetchone()[0]
-    except Exception:
-        return 0
-
-
-_HIGHER_MODELS    = ('Claude-Sonnet', 'GPT-4o', 'Claude-Sonnet + GPT-4o', 'DeepSeek-Chat', 'Mistral-Large', 'Magistral-Medium', 'OR-Grok-4.3', 'OR-Qwen3.7-Max')
-_HIGHER_PROVIDERS = ('anthropic', 'openai', 'deepseek')
-
-
-def _model_tier_sql(tier: str,
-                    name_col: str = "model_name",
-                    prov_col: str = "model_provider") -> tuple[str, list]:
-    """Returns (WHERE fragment, params) for model tier filtering on predictions table."""
-    if tier == "Higher reasoning":
-        ph = ','.join('?' * len(_HIGHER_MODELS))
-        return (f"({name_col} IN ({ph}) OR {prov_col} IN (?,?,?))",
-                list(_HIGHER_MODELS) + list(_HIGHER_PROVIDERS))
-    if tier == "Lower reasoning":
-        ph = ','.join('?' * len(_HIGHER_MODELS))
-        return (f"NOT ({name_col} IN ({ph}) OR {prov_col} IN (?,?,?))",
-                list(_HIGHER_MODELS) + list(_HIGHER_PROVIDERS))
-    return "1=1", []
-
-
 def _pj(v, default=None):
     try:
         return json.loads(v) if v else default
@@ -278,12 +211,12 @@ def _aggrid(df: pd.DataFrame, col_defs: list[dict], height: int = 420,
 
 
 # ── Counts for selected range ─────────────────────────────────────────────────
-cnt_fund = _count_for("fundamentals",      "as_of_date",     _DATE_FROM, _DATE_TO)
-cnt_news = _count_for("news_daily_update", "as_of_date",     _DATE_FROM, _DATE_TO, extra_where="row_type = 'ticker'")
-cnt_res  = _count_for("research",          "as_of_date", _DATE_FROM, _DATE_TO)
-cnt_pred = _count_for("predictions",       "as_of_date",     _DATE_FROM, _DATE_TO)
-cnt_hold = _count_for("holdings",          "as_of_date",     _DATE_FROM, _DATE_TO)
-cnt_metr = _count_for("metrics_rolling",   "metric_date",    _DATE_FROM, _DATE_TO)
+cnt_fund = dbv.count_rows("fundamentals", _DATE_FROM, _DATE_TO)
+cnt_news = dbv.count_rows("news", _DATE_FROM, _DATE_TO)
+cnt_res = dbv.count_rows("research", _DATE_FROM, _DATE_TO)
+cnt_pred = dbv.count_rows("predictions", _DATE_FROM, _DATE_TO)
+cnt_hold = dbv.count_rows("holdings", _DATE_FROM, _DATE_TO)
+cnt_metr = dbv.count_rows("validation_metrics", _DATE_FROM, _DATE_TO)
 
 if _is_single_day:
     _date_display = datetime.strptime(_DATE_FROM, "%Y-%m-%d").strftime("%B %d, %Y")
@@ -320,17 +253,7 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
 # ══════════════════════════════════════════════════════════════════════════════
 with tab1:
     try:
-        with _conn() as c:
-            rows = c.execute(
-                """SELECT ticker, as_of_date, filing_type, filing_date,
-                           revenue_growth_yoy_pct, net_margin, fcf, debt_to_equity,
-                           fundamental_score, summary, key_strengths, key_risks,
-                           model_name, model_provider
-                   FROM fundamentals
-                   WHERE DATE(as_of_date) BETWEEN ? AND ?
-                   ORDER BY ticker""",
-                [_DATE_FROM, _DATE_TO],
-            ).fetchall()
+        rows = dbv.fundamentals_rows(_DATE_FROM, _DATE_TO)
     except Exception as exc:
         st.error(f"Query error: {exc}"); rows = []
 
@@ -432,19 +355,7 @@ with tab1:
 # ══════════════════════════════════════════════════════════════════════════════
 with tab2:
     try:
-        with _conn() as c:
-            _news_cols = {r[1] for r in c.execute("PRAGMA table_info(news_daily_update)").fetchall()}
-            _model_sel = ", model_name, model_provider" if "model_name" in _news_cols else ", NULL as model_name, NULL as model_provider"
-            rows = c.execute(
-                f"""SELECT as_of_date, ticker, sentiment, sentiment_score,
-                           headline_1, headline_2, top_themes, trending,
-                           source, impacted_tickers
-                           {_model_sel}
-                   FROM news_daily_update
-                   WHERE row_type = 'ticker' AND DATE(as_of_date) BETWEEN ? AND ?
-                   ORDER BY ticker""",
-                [_DATE_FROM, _DATE_TO],
-            ).fetchall()
+        rows = dbv.news_rows(_DATE_FROM, _DATE_TO)
     except Exception as exc:
         st.error(f"Query error: {exc}"); rows = []
 
@@ -538,20 +449,7 @@ with tab2:
 # ══════════════════════════════════════════════════════════════════════════════
 with tab3:
     try:
-        with _conn() as c:
-            rows = c.execute(
-                """SELECT ticker, as_of_date, consensus, rec_trend, consensus_mean,
-                           num_analysts, price_target_avg, price_target_median,
-                           price_target_high, price_target_low,
-                           current_price, upside_to_mean_pct,
-                           latest_upgrade_date, research_score,
-                           highlights, summary, last_llm_run_date,
-                           model_name, model_provider
-                   FROM research
-                   WHERE DATE(as_of_date) BETWEEN ? AND ?
-                   ORDER BY research_score DESC NULLS LAST, ticker""",
-                [_DATE_FROM, _DATE_TO],
-            ).fetchall()
+        rows = dbv.research_rows(_DATE_FROM, _DATE_TO)
     except Exception as exc:
         st.error(f"Query error: {exc}"); rows = []
 
@@ -662,19 +560,7 @@ with tab3:
 # ══════════════════════════════════════════════════════════════════════════════
 with tab4:
     try:
-        with _conn() as c:
-            rows = c.execute(
-                """SELECT as_of_date, ticker, created_at, prediction, recommendation,
-                           confidence, composite_score,
-                           fundamental_score, research_score, macro_score, news_score,
-                           horizon_days, trigger_type, trigger_event_id,
-                           reasoning, panel_summary,
-                           changed_from_previous, previous_prediction, model_name
-                   FROM predictions
-                   WHERE DATE(as_of_date) BETWEEN ? AND ?
-                   ORDER BY composite_score DESC NULLS LAST, ticker""",
-                [_DATE_FROM, _DATE_TO],
-            ).fetchall()
+        rows = dbv.prediction_rows(_DATE_FROM, _DATE_TO)
     except Exception as exc:
         st.error(f"Query error: {exc}"); rows = []
 
@@ -815,16 +701,7 @@ with tab4:
 # ══════════════════════════════════════════════════════════════════════════════
 with tab5:
     try:
-        with _conn() as c:
-            rows = c.execute(
-                """SELECT ticker, description, shares, avg_cost, cost_basis_total,
-                          current_price, current_value, account_name, account_type,
-                          broker, sector, as_of_date, synced_at
-                   FROM holdings
-                   WHERE DATE(as_of_date) BETWEEN ? AND ?
-                   ORDER BY current_value DESC NULLS LAST""",
-                [_DATE_FROM, _DATE_TO],
-            ).fetchall()
+        rows = dbv.holdings_rows(_DATE_FROM, _DATE_TO)
     except Exception as exc:
         st.error(f"Query error: {exc}"); rows = []
 
@@ -935,7 +812,7 @@ with tab6:
     with _vc1:
         _MODEL_TIER = st.selectbox(
             "Model filter",
-            ["All models", "Higher reasoning", "Lower reasoning"],
+            list(dbv.MODEL_TIERS),
             key="val_model_tier_sel",
             label_visibility="visible",
         )
@@ -949,32 +826,10 @@ with tab6:
 
     _VAL_FROM = "2000-01-01" if _VAL_SCOPE == "All time" else _DATE_FROM
     _VAL_TO   = _TODAY       if _VAL_SCOPE == "All time" else _DATE_TO
-    _TIER_SQL, _TIER_PARAMS = _model_tier_sql(_MODEL_TIER)
 
     # ── Query: individual evaluated predictions ───────────────────────────────
     try:
-        with _conn() as c:
-            val_rows = c.execute(
-                f"""SELECT DATE(evaluated_at) as validated_at,
-                           ticker, DATE(as_of_date) as pred_date, horizon_days,
-                           model_name, model_provider,
-                           predicted_direction, actual_direction, outcome,
-                           ROUND(brier_score, 4)   as brier_score,
-                           ROUND(log_loss, 4)       as log_loss,
-                           ROUND(excess_return * 100, 2) as excess_return_pct,
-                           conviction_score,
-                           CASE WHEN in_predicted_range = 1 THEN 'Yes' ELSE 'No' END as in_range,
-                           ROUND(predicted_return_low, 2)  as pred_low,
-                           ROUND(predicted_return_high, 2) as pred_high,
-                           ROUND(actual_return * 100, 2)   as actual_return_pct,
-                           evaluated_at
-                   FROM predictions
-                   WHERE evaluation_status = 'evaluated'
-                     AND DATE(as_of_date) BETWEEN ? AND ?
-                     AND {_TIER_SQL}
-                   ORDER BY as_of_date DESC, ticker""",
-                [_VAL_FROM, _VAL_TO] + _TIER_PARAMS,
-            ).fetchall()
+        val_rows = dbv.evaluated_prediction_rows(_VAL_FROM, _VAL_TO, _MODEL_TIER)
     except Exception as exc:
         st.error(f"Query error: {exc}")
         val_rows = []
@@ -1087,90 +942,77 @@ with tab6:
 # ══════════════════════════════════════════════════════════════════════════════
 with tab7:
     try:
-        with _conn() as c:
-            _ev_cols = {r[1] for r in c.execute("PRAGMA table_info(trigger_events)").fetchall()}
-            if "id" not in _ev_cols:
-                st.info("No trigger_events table yet — run `--batch morning` to populate.", icon=material("bolt"))
+        _ev_data = dbv.trigger_events(500)
+        if _ev_data is None:
+            st.info("No trigger_events table yet — run `--batch morning` to populate.", icon=material("bolt"))
+        else:
+            _ev_rows = _ev_data
+            ev_df = pd.DataFrame([dict(r) for r in _ev_rows]) if _ev_rows else pd.DataFrame()
+
+            if ev_df.empty:
+                st.info("No events detected yet. Events are populated by the morning batch.", icon=material("bolt"))
             else:
-                _ev_rows = c.execute(
-                    """SELECT id, detected_at, ticker, event_type, severity, source,
-                              summary, processed, processed_at, prediction_id
-                       FROM trigger_events
-                       ORDER BY detected_at DESC
-                       LIMIT 500"""
-                ).fetchall()
-                ev_df = pd.DataFrame([dict(r) for r in _ev_rows]) if _ev_rows else pd.DataFrame()
+                sev_counts = ev_df.groupby("severity").size().to_dict()
+                proc_pct = (ev_df["processed"] > 0).mean() * 100
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Total Events", len(ev_df))
+                m2.metric("Severity 3", sev_counts.get(3, 0))
+                m3.metric("Processed", fmt_pct(proc_pct))
+                m4.metric("Unique Tickers", ev_df["ticker"].nunique())
 
-                if ev_df.empty:
-                    st.info("No events detected yet. Events are populated by the morning batch.", icon=material("bolt"))
-                else:
-                    sev_counts = ev_df.groupby("severity").size().to_dict()
-                    proc_pct = (ev_df["processed"] > 0).mean() * 100
-                    m1, m2, m3, m4 = st.columns(4)
-                    m1.metric("Total Events", len(ev_df))
-                    m2.metric("Severity 3", sev_counts.get(3, 0))
-                    m3.metric("Processed", fmt_pct(proc_pct))
-                    m4.metric("Unique Tickers", ev_df["ticker"].nunique())
+                st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+                _tile_7 = section_tile("Events", badge_text=f"{len(ev_df)} rows", badge_color=PRIMARY, expanded=True, key="database_7")
+                if _tile_7:
+                    with _tile_7:
+                        st.caption("Showing latest 500 events · Click row for details")
 
-                    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
-                    _tile_7 = section_tile("Events", badge_text=f"{len(ev_df)} rows", badge_color=PRIMARY, expanded=True, key="database_7")
-                    if _tile_7:
-                        with _tile_7:
-                            st.caption("Showing latest 500 events · Click row for details")
+                        ev_df["processed"] = ev_df["processed"].apply(lambda v: "Yes" if v else "No")
+                        ev_df["detected_at"] = ev_df["detected_at"].apply(
+                            lambda v: str(v)[:19].replace("T", " ") if isinstance(v, str) else ""
+                        )
+                        ev_df["processed_at"] = ev_df["processed_at"].apply(
+                            lambda v: str(v)[:19].replace("T", " ") if isinstance(v, str) else ""
+                        )
 
-                            ev_df["processed"] = ev_df["processed"].apply(lambda v: "Yes" if v else "No")
-                            ev_df["detected_at"] = ev_df["detected_at"].apply(
-                                lambda v: str(v)[:19].replace("T", " ") if isinstance(v, str) else ""
-                            )
-                            ev_df["processed_at"] = ev_df["processed_at"].apply(
-                                lambda v: str(v)[:19].replace("T", " ") if isinstance(v, str) else ""
-                            )
+                        grid_ev = ev_df.rename(columns={
+                            "id":            "ID",
+                            "detected_at":   "Detected At",
+                            "ticker":        "Ticker",
+                            "event_type":    "Event Type",
+                            "severity":      "Severity",
+                            "source":        "Source",
+                            "summary":       "Summary",
+                            "processed":     "Processed",
+                            "processed_at":  "Processed At",
+                            "prediction_id": "Pred ID",
+                        })
+                        ev_col_defs = [
+                            {"field": "Detected At",  "width": 155, "filter": "agTextColumnFilter",   "pinned": "left"},
+                            {"field": "Ticker",        "width": 90,  "filter": "agTextColumnFilter",   "pinned": "left"},
+                            {"field": "Severity",      "width": 85,  "filter": "agNumberColumnFilter"},
+                            {"field": "Event Type",    "width": 160, "filter": "agTextColumnFilter"},
+                            {"field": "Source",        "width": 120, "filter": "agTextColumnFilter"},
+                            {"field": "Summary",       "width": 320, "filter": "agTextColumnFilter"},
+                            {"field": "Processed",     "width": 95,  "filter": "agTextColumnFilter"},
+                            {"field": "Processed At",  "width": 155, "filter": "agTextColumnFilter"},
+                            {"field": "Pred ID",       "width": 80,  "filter": "agNumberColumnFilter"},
+                            {"field": "ID",            "width": 65,  "filter": "agNumberColumnFilter"},
+                        ]
+                        _aggrid(grid_ev, ev_col_defs, height=440, key="events_grid")
 
-                            grid_ev = ev_df.rename(columns={
-                                "id":            "ID",
-                                "detected_at":   "Detected At",
-                                "ticker":        "Ticker",
-                                "event_type":    "Event Type",
-                                "severity":      "Severity",
-                                "source":        "Source",
-                                "summary":       "Summary",
-                                "processed":     "Processed",
-                                "processed_at":  "Processed At",
-                                "prediction_id": "Pred ID",
-                            })
-                            ev_col_defs = [
-                                {"field": "Detected At",  "width": 155, "filter": "agTextColumnFilter",   "pinned": "left"},
-                                {"field": "Ticker",        "width": 90,  "filter": "agTextColumnFilter",   "pinned": "left"},
-                                {"field": "Severity",      "width": 85,  "filter": "agNumberColumnFilter"},
-                                {"field": "Event Type",    "width": 160, "filter": "agTextColumnFilter"},
-                                {"field": "Source",        "width": 120, "filter": "agTextColumnFilter"},
-                                {"field": "Summary",       "width": 320, "filter": "agTextColumnFilter"},
-                                {"field": "Processed",     "width": 95,  "filter": "agTextColumnFilter"},
-                                {"field": "Processed At",  "width": 155, "filter": "agTextColumnFilter"},
-                                {"field": "Pred ID",       "width": 80,  "filter": "agNumberColumnFilter"},
-                                {"field": "ID",            "width": 65,  "filter": "agNumberColumnFilter"},
-                            ]
-                            _aggrid(grid_ev, ev_col_defs, height=440, key="events_grid")
-
-                            st.markdown("<div style='height:16px'></div>", unsafe_allow_html=True)
-                    _tile_8 = section_tile("Trigger Breakdown (last 7 days)", badge_color=PRIMARY, expanded=False, key="database_8")
-                    if _tile_8:
-                        with _tile_8:
-                            try:
-                                breakdown = c.execute(
-                                    """SELECT COALESCE(trigger_type, 'none') as trigger_type, COUNT(*) AS cnt
-                                       FROM predictions
-                                       WHERE as_of_date >= date('now', '-7 days')
-                                       GROUP BY trigger_type
-                                       ORDER BY cnt DESC"""
-                                ).fetchall()
-                                if breakdown:
-                                    br_df = pd.DataFrame([dict(r) for r in breakdown])
-                                    br_df.columns = ["Trigger Type", "Count"]
-                                    st.dataframe(br_df, use_container_width=True, hide_index=True)
-                                else:
-                                    st.caption("No predictions in the last 7 days.")
-                            except Exception:
-                                pass
+                        st.markdown("<div style='height:16px'></div>", unsafe_allow_html=True)
+                _tile_8 = section_tile("Trigger Breakdown (last 7 days)", badge_color=PRIMARY, expanded=False, key="database_8")
+                if _tile_8:
+                    with _tile_8:
+                        try:
+                            breakdown = dbv.trigger_breakdown_7d()
+                            if breakdown:
+                                br_df = pd.DataFrame([dict(r) for r in breakdown])
+                                br_df.columns = ["Trigger Type", "Count"]
+                                st.dataframe(br_df, use_container_width=True, hide_index=True)
+                            else:
+                                st.caption("No predictions in the last 7 days.")
+                        except Exception:
+                            pass
     except Exception as exc:
         st.error(f"Query error: {exc}")

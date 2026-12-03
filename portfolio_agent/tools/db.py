@@ -23,16 +23,35 @@ from typing import Any, Callable, Optional
 DB_PATH: Path = Path(__file__).resolve().parents[2] / "data" / "portfolio.db"
 
 
+def open_connection(path: Path | None = None, *, check_same_thread: bool = True) -> sqlite3.Connection:
+    """
+    The one place a SQLite connection to the app DB is opened.
+
+    Enables WAL so the API, the worker and Streamlit can share the file (readers don't block the
+    writer). ``journal_mode=WAL`` is persistent in the DB file; re-issuing it per connection is a
+    cheap no-op once set. ``busy_timeout`` makes a contended write wait instead of failing at once.
+    Row factory is ``sqlite3.Row``.
+    """
+    p = path or DB_PATH
+    p.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(p), timeout=10, check_same_thread=check_same_thread)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=10000")
+    except sqlite3.DatabaseError:
+        conn.close()
+        raise
+    return conn
+
+
 @contextmanager
 def db_conn(path: Path | None = None, *, setup: Callable[[sqlite3.Connection], None] | None = None):
     """
     Open a SQLite connection to *path* (default: DB_PATH), call *setup(conn)* if
     provided (create schema + migrate), commit, yield, then close.
     """
-    p = path or DB_PATH
-    p.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(p), timeout=10)
-    conn.row_factory = sqlite3.Row
+    conn = open_connection(path)
     if setup:
         try:
             setup(conn)

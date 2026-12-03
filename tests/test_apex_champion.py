@@ -333,8 +333,7 @@ def _evaluated(ticker: str, role: str, *, as_of: str = "2026-09-01", horizon: in
 
 def test_validation_views_default_to_champion_and_fallback(monkeypatch):
     from portfolio_agent.tools import validation_engine as ve
-    import web.data.validation as wdv
-    monkeypatch.setattr(wdv, "_DB", db_module.DB_PATH)
+    import portfolio_agent.services.views.validation_view as wdv  # noqa: F401  (reads db.DB_PATH at call time)
     monkeypatch.setattr(ve, "_today_cst", lambda: date(2026, 9, 10))
 
     for t, role in [("AAPL", pdb.ROLE_CHAMPION), ("MSFT", pdb.ROLE_FALLBACK),
@@ -442,8 +441,7 @@ def _seed_page_rows(role: str, model: str, *, flip: bool = False, n_dates: int =
 
 @pytest.fixture
 def _page_db(monkeypatch):
-    import web.data.validation as wdv
-    monkeypatch.setattr(wdv, "_DB", db_module.DB_PATH)
+    import portfolio_agent.services.views.validation_view as wdv  # noqa: F401  (reads db.DB_PATH at call time)
     wdv._price_cache.clear()
     with pdb._db():
         pass

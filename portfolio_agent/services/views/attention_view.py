@@ -11,12 +11,7 @@ import time).
 
 from __future__ import annotations
 
-import sys
 from datetime import datetime, timedelta
-from pathlib import Path
-
-_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT))
 
 # Challenger shadow rows never reach a user-facing read; evaluated per query (it also
 # guarantees the prediction_role column exists on this DB).

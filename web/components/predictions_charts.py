@@ -21,7 +21,7 @@ sys.path.insert(0, str(_ROOT))
 from web.styles import (
     SUCCESS, WARNING, DANGER, PRIMARY, NEUTRAL, PURPLE, icon_html,
 )
-from web.data.predictions import _fetch_price_chart_data
+from portfolio_agent.services.views.predictions_view import _fetch_price_chart_data
 
 
 _PROB_BUCKETS = [

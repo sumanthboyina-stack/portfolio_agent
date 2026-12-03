@@ -394,7 +394,7 @@ def _evidence(d: pd.DataFrame, streak_n: Optional[int]) -> Evidence:
 def compute_scorecard(df: Optional[pd.DataFrame], horizon: int, closes_by_symbol: Optional[dict] = None,
                       streak_n: Optional[int] = None) -> Scorecard:
     """
-    Scorecard for ONE horizon from an evaluated-predictions frame (see web.data.validation.
+    Scorecard for ONE horizon from an evaluated-predictions frame (see portfolio_agent.services.views.validation_view.
     _load_evaluated_predictions_df). Rows of other horizons are ignored. `closes_by_symbol` feeds the
     prior-window baselines; `streak_n` is the rating-streak count from the existing streak logic.
     Empty frames, short samples and missing columns yield "Too early" items; this never raises.

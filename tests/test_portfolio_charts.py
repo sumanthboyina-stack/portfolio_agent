@@ -4,7 +4,7 @@ from __future__ import annotations
 from web.components.portfolio_charts import (
     MAX_SERIES, OTHER_COLOR, PALETTE, assign_colors, build_sector_pie, build_value_stack_chart, rank_by_latest_value,
 )
-from web.data.performance import build_trend_series
+from portfolio_agent.services.views.performance_view import build_trend_series
 from web.data.portfolio import FUND_SECTOR, UNKNOWN_SECTOR, is_fund, sector_breakdown
 
 

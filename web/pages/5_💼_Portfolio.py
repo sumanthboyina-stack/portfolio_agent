@@ -40,7 +40,8 @@ from web.styles import (
 from web.data.portfolio import (
     group_holdings_by_account, account_id, scope_holdings, summarize_holdings, holdings_table_rows,    is_fund, sector_breakdown, label_breakdown, UNKNOWN_SECTOR,
 )
-from web.data.performance import benchmark_returns, build_trend_series
+from portfolio_agent.services.views.predictions_view import research_version
+from portfolio_agent.services.views.performance_view import benchmark_returns, build_trend_series
 from web.data.ledger import transactions_view
 from web.data.watchlist import (
     load_watchlist_tickers, watchlist_db_status,
@@ -635,15 +636,6 @@ def _render_history_coverage() -> None:
 
 # ── 5. Research / scenarios ───────────────────────────────────────────────────
 
-def _research_version() -> str:
-    try:
-        from portfolio_agent.tools.db import db_conn
-        with db_conn() as c:
-            return str(c.execute("SELECT MAX(created_at) FROM predictions").fetchone()[0])
-    except Exception:
-        return "n/a"
-
-
 def _constraints_version(owner: str) -> str:
     try:
         from portfolio_agent.tools.user_profile_db import get_user_profile_by_owner
@@ -665,7 +657,7 @@ def _render_rebalance(scoped: list, scope: str, scope_label: str) -> None:
     key = {
         "scope": scope, "holdings": get_holdings_version(),
         "mutations": st.session_state.get("holdings_mutation_seq", 0),
-        "research": _research_version(), "constraints": _constraints_version(owner), "cash": float(cash_amount),
+        "research": research_version(), "constraints": _constraints_version(owner), "cash": float(cash_amount),
     }
     stored = st.session_state.get("rebal_scenario")
     stale = bool(stored) and stored["key"] != key

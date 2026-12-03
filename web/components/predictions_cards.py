@@ -36,8 +36,9 @@ from web.styles import (
     PRIMARY, PRIMARY_LIGHT, NEUTRAL, NEUTRAL_LIGHT, PURPLE, PURPLE_LIGHT,
     REC_STYLES, PRED_COLORS,
 )
-from web.lib import db_conn as _conn
-from web.data.predictions import _load_edge_data, _load_system_stats, _load_ticker_history, _cname
+from portfolio_agent.services.views.predictions_view import (
+    _cname, _load_edge_data, _load_system_stats, _load_ticker_history, load_ticker_day_rows,
+)
 from web.components.predictions_charts import _plot_price_chart, _plot_prob_full, _plot_score_radar, _prob_strip_html
 from web.components.trade_plan_view import render_row_plans
 
@@ -116,7 +117,7 @@ def _personal_badges_html(row: dict, *, include_own_private: bool = True) -> str
     Read-only per-viewer badges (held/weight, restricted, blackout, needs
     pre-clearance, your own chat forecast) — never changes the recommendation
     label itself. Fields are populated by _load_predictions(owner=...) and
-    web.data.predictions._personal_overlay(); absent entirely for callers
+    portfolio_agent.services.views.predictions_view._personal_overlay(); absent entirely for callers
     that don't merge them in (drill-down history, other pages), so this
     degrades to an empty string rather than erroring.
 
@@ -575,21 +576,8 @@ def render_drill_down(drill_ticker: str, drill_date: str | None, owner: str | No
     _drill_label = f"{drill_ticker} — {_drill_name}" if _drill_name else drill_ticker
     section_title(f"Drill-down: {_drill_label}", badge_text="Detail View", badge_color=PURPLE)
 
-    _sc, _sp = scope_clause(SHARED_SCOPES)
-    where = _sc
-    params: list = list(_sp)
-    if owner:
-        where = f"({_sc} OR (scope = 'private' AND owner_scope = ?))"
-        params = [*_sp, f"user:{owner}"]
-
     # Load all rows for this ticker on this date (all horizons)
-    with _conn() as conn:
-        rows = conn.execute(
-            f"""SELECT * FROM predictions
-               WHERE ticker = ? AND (as_of_date = ? OR ? IS NULL) AND {where} AND {not_challenger_sql()}
-               ORDER BY horizon_days ASC, created_at DESC""",
-            (drill_ticker, drill_date, drill_date, *params),
-        ).fetchall()
+    rows = load_ticker_day_rows(drill_ticker, drill_date, owner)
 
     if not rows:
         st.warning(f"No predictions found for {drill_ticker} on {drill_date}.", icon=material("warning"))
@@ -603,7 +591,7 @@ def render_drill_down(drill_ticker: str, drill_date: str | None, owner: str | No
     # own private chat forecast (however recent) can never silently take the
     # "primary" slot for a horizon out from under the shared call everyone
     # else sees. Its existence is still surfaced, just not as a silent swap.
-    all_rows = [dict(r) for r in rows]
+    all_rows = list(rows)
     shared_source = [d for d in all_rows if d.get("scope") != "private"]
     own_private_horizons = sorted({
         d.get("horizon_days") for d in all_rows if d.get("scope") == "private"

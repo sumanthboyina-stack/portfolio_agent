@@ -41,7 +41,7 @@ from portfolio_agent.tools.prediction_db import (
     CURRENT_SYSTEM_VERSION, ROLE_LABELS, VALIDATION_ROLES,
 )
 from portfolio_agent.tools import validation_scorecard as scorecard_mod
-from web.data.validation import (
+from portfolio_agent.services.views.validation_view import (
     _load_portfolio_tickers,
     _load_watchlist_tickers,
     _load_evaluated_predictions_df,

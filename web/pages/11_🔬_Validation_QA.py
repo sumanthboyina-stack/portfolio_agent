@@ -57,7 +57,7 @@ from portfolio_agent.tools.validation_engine import (
 from portfolio_agent.tools.prediction_db import (
     get_validation_reports, CURRENT_SYSTEM_VERSION, REVIEW_ROLES, VALIDATION_ROLES, VALIDATION_ROLES_WITH_LEGACY,
 )
-from web.data.validation import (
+from portfolio_agent.services.views.validation_view import (
     _load_metric_series,
     _load_portfolio_tickers,
     _load_watchlist_tickers,

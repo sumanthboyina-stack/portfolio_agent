@@ -19,13 +19,8 @@ is given; every financial definition lives here:
 
 from __future__ import annotations
 
-import sys
 from collections import defaultdict
 from datetime import date
-from pathlib import Path
-
-_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT))
 
 from portfolio_agent.tools.holdings_db import OBSERVED_SOURCES
 

@@ -13,16 +13,11 @@ Contains:
 
 from __future__ import annotations
 
-import sys
 from datetime import date
-from pathlib import Path
 
 import pandas as pd
 
-_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT))
-
-from web.lib import db_conn as _conn
+from portfolio_agent.tools.db import db_conn as _conn
 
 
 def _load_predictions(
@@ -375,3 +370,36 @@ def _fetch_price_chart_data(ticker: str, period: str = "6mo") -> pd.DataFrame | 
     rs = gain / loss
     hist["rsi14"] = 100 - 100 / (1 + rs)
     return hist
+
+
+def load_ticker_day_rows(ticker: str, as_of_date: str | None, owner: str | None = None) -> list[dict]:
+    """
+    All visible prediction rows (every horizon) for one ticker on one date (or every date when
+    *as_of_date* is None) -- the Predictions drill-down. Shared rows plus the viewer's OWN private
+    forecasts (never anyone else's); challenger shadow rows never appear.
+    """
+    from portfolio_agent.tools.prediction_db import SHARED_SCOPES, not_challenger_sql, scope_clause
+
+    _sc, _sp = scope_clause(SHARED_SCOPES)
+    where = _sc
+    params: list = list(_sp)
+    if owner:
+        where = f"({_sc} OR (scope = 'private' AND owner_scope = ?))"
+        params = [*_sp, f"user:{owner}"]
+    with _conn() as conn:
+        rows = conn.execute(
+            f"""SELECT * FROM predictions
+               WHERE ticker = ? AND (as_of_date = ? OR ? IS NULL) AND {where} AND {not_challenger_sql()}
+               ORDER BY horizon_days ASC, created_at DESC""",
+            (ticker, as_of_date, as_of_date, *params),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def research_version() -> str:
+    """Cache-busting token for the research/scenario panels: the newest prediction timestamp."""
+    try:
+        with _conn() as c:
+            return str(c.execute("SELECT MAX(created_at) FROM predictions").fetchone()[0])
+    except Exception:
+        return "n/a"

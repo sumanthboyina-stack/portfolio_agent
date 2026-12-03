@@ -166,15 +166,8 @@ def _known_tickers() -> frozenset[str]:
     """
     known: set[str] = set(_COMMON_INDEX_TICKERS) | set(_load_watchlist())
 
-    db_path = _ROOT / "data" / "portfolio.db"
-    if db_path.exists():
-        try:
-            import sqlite3
-            with sqlite3.connect(str(db_path)) as conn:
-                rows = conn.execute("SELECT DISTINCT ticker FROM fundamentals").fetchall()
-                known.update(r[0].upper() for r in rows if r[0])
-        except Exception:
-            pass
+    from portfolio_agent.services.views.chat_context_view import fundamentals_tickers
+    known.update(fundamentals_tickers())
 
     try:
         from portfolio_agent.tools.universe_db import get_tickers
@@ -431,7 +424,7 @@ if not st.session_state.session_id and not st.session_state.messages:
     st.markdown(_hero_html, unsafe_allow_html=True)
 
     # ── Attention Queue nudge -- same critical-tier logic as the dashboard ────
-    from web.data.attention import get_critical_nudge_items
+    from portfolio_agent.services.views.attention_view import get_critical_nudge_items
     _nudges = get_critical_nudge_items(current_context("web:chat").actor, limit=3)
     if _nudges:
         _n = len(_nudges)

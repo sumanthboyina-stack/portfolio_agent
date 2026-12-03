@@ -1,7 +1,7 @@
 """
 Portfolio chart renderers.
 
-Render the series prepared by web.data.performance.build_trend_series — this
+Render the series prepared by portfolio_agent.services.views.performance_view.build_trend_series — this
 module decides colours, axes and labels, never financial methodology.
 
   build_value_stack_chart     Value ($): one stacked bar per trading day, one

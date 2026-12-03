@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from portfolio_agent.tools.holdings_parser import parse_fidelity_csv, split_cash_rows
-from web.data.performance import (
+from portfolio_agent.services.views.performance_view import (
     benchmark_returns,
     build_trend_series,
     normalize_index_series,

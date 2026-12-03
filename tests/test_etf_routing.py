@@ -438,8 +438,7 @@ def _qa_page():
 def test_validation_qa_page_shows_the_instrument_types_tab(monkeypatch):
     from datetime import timedelta
     from streamlit.testing.v1 import AppTest
-    import web.data.validation as wdv
-    monkeypatch.setattr(wdv, "_DB", db_module.DB_PATH)
+    import portfolio_agent.services.views.validation_view as wdv  # noqa: F401  (reads db.DB_PATH at call time)
     wdv._price_cache.clear()
     for i in range(6):
         day = (date.today() - timedelta(days=10 + i)).isoformat()
