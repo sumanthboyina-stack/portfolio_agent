@@ -129,3 +129,17 @@ All eleven pages exist in `web-react/src/pages/*` with a checklist each in `docs
 - **Chat:** no real LLM stream has run through the SPA; its tests use fixtures and a stubbed POST (`docs/parity/chat.md`). The streaming POST helper carries one documented eslint-disable for `fetch`.
 - **Dev seeds** for dashboard/portfolio are not idempotent (a second run fails with DuplicatePosition; the dev stack recreates its database each start), and the portfolio seed classifies tickers through yfinance, so it needs network.
 - **Schema names:** the dashboard health-card model was renamed `HealthCardResponse` so the generated TypeScript type is not the mangled `api__schemas__dashboard__HealthResponse`.
+
+## Phase 10 — security verification and CI
+
+**Built:** `tests_api/test_authz_matrix.py` (every route in `app.routes`: anonymous 401 except `/health`, `/auth/*`, `/public/*`; member on `/admin` 403; non-GET without CSRF 403 except the RFC 8058 unsubscribe POST; foreign Origin 403; a user disabled after login is 401 everywhere), `tests_api/test_openapi_drift.py`, `.github/workflows/ci.yml` (python, web, schema-drift, e2e, audit, semgrep, gitleaks, zap-baseline), `.zap/rules.tsv`. The log-redaction tests (`test_logging_filter.py`, `test_auth.py::test_login_log_lines_carry_no_secrets`) and cookie-attribute tests (`test_auth.py::test_session_cookie_attributes` and siblings) already existed from Phase 2 and run in the same suite.
+
+**Fixed here:** API requirements bumped past known advisories (starlette 1.10.0, Authlib 1.9.11, joserfc 1.8.0, python-multipart 0.0.34, cryptography 51.0.0, anyio 4.16.0, pydantic-settings 2.16.4); `pip-audit -r requirements-api.txt` is clean and `npm audit` reports 0. Semgrep (p/python, p/react, p/owasp-top-ten) found 7 md5/sha1 uses, all non-security dedupe/bucketing keys; now `usedforsecurity=False` / `nosemgrep` with a reason. Two time-bombed tests in `tests/test_scheduler_notifications.py` (hard-coded `evaluated_at`) now use today's date; the core suite is fully green.
+
+**Deferred / open (reason):**
+- **Core-library dependency advisories** (`pip-audit` on the whole venv: pillow, aiohttp, gitpython, litellm, pyjwt, mcp, filelock, ...). They belong to the pipeline/ADK stack, not the API surface; upgrading litellm/ADK can change model behaviour and needs its own tested change. The CI step reports them (`continue-on-error`) so they stay visible.
+- **Declared pin conflicts:** `google-adk 1.33.0` declares `starlette<1` and `pyopenssl` declares `cryptography<49`; both are only metadata conflicts (ADK imports and the full suites pass on the new versions), but `pip check` will complain until ADK is upgraded.
+- **Not run locally:** gitleaks, ZAP baseline, and the CI workflow itself (no Docker/GitHub runner here; Semgrep and pip-audit were run). First CI run may need rule tuning (`.zap/rules.tsv`).
+- **E2E in CI uses the dev stack**, not docker-compose (that arrives in Phase 11). ZAP scans the API health URL only (passive, unauthenticated); an authenticated scan needs the SPA origin and is a Phase 11 task.
+- **Actions pinned to major versions, not commit SHAs** — pin before go-live.
+- CI uses Python 3.11 (what the suites ran on); the spec's 3.12 images arrive with the Dockerfiles in Phase 11.

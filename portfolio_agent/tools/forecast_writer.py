@@ -38,7 +38,7 @@ def prompt_policy_version() -> str:
     """System version plus a hash of the APEX prompt template actually in use."""
     try:
         from portfolio_agent.pipeline.prompt_templates import _APEX_PROMPT_TEMPLATE
-        h = hashlib.sha1(_APEX_PROMPT_TEMPLATE.encode()).hexdigest()[:10]
+        h = hashlib.sha1(_APEX_PROMPT_TEMPLATE.encode(), usedforsecurity=False).hexdigest()[:10]  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- non-security bucketing key
     except Exception:
         h = "unknown"
     return f"{CURRENT_SYSTEM_VERSION}|apex-prompt:{h}"

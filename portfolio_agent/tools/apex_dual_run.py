@@ -297,7 +297,7 @@ def pool_pick(ticker: str, as_of_date: str, labels: list[str] | tuple[str, ...])
     Which pool member a (ticker, date) draws: a hash, so it is spread evenly across tickers but never changes for the same ticker and day
     (a re-run, or a second horizon, uses the same model). Pure.
     """
-    bucket = int(hashlib.sha1(f"{ticker.upper()}|{as_of_date}|apex-pool".encode()).hexdigest()[:8], 16)
+    bucket = int(hashlib.sha1(f"{ticker.upper()}|{as_of_date}|apex-pool".encode(), usedforsecurity=False).hexdigest()[:8], 16)  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- non-security bucketing key
     return labels[bucket % len(labels)]
 
 
@@ -328,7 +328,7 @@ def challenger_selected(ticker: str, as_of_date: str, pct: float) -> bool:
         return False
     if pct >= 100:
         return True
-    bucket = int(hashlib.sha1(f"{ticker.upper()}|{as_of_date}".encode()).hexdigest()[:8], 16) % 10_000
+    bucket = int(hashlib.sha1(f"{ticker.upper()}|{as_of_date}".encode(), usedforsecurity=False).hexdigest()[:8], 16) % 10_000  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- non-security bucketing key
     return bucket < pct * 100
 
 

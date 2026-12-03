@@ -2,16 +2,16 @@
 # library's own requirements (pip install -r requirements.txt) because api/ imports portfolio_agent.
 # Every version is pinned (the exact versions the API test-suite ran against).
 fastapi==0.136.1
-starlette==0.52.1
+starlette==1.10.0
 uvicorn==0.46.0
 pydantic==2.12.5
-pydantic-settings==2.14.1
-Authlib==1.7.2
-joserfc==1.6.5
-cryptography==48.0.0
+pydantic-settings==2.16.4
+Authlib==1.9.11
+joserfc==1.8.0
+cryptography==51.0.0
 httpx==0.28.1
 slowapi==0.1.9
 limits==5.8.0
 sse-starlette==3.4.4
-python-multipart==0.0.28
-anyio==4.13.0
+python-multipart==0.0.34
+anyio==4.16.0

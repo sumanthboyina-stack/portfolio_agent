@@ -360,6 +360,7 @@ def test_one_shared_forecast_serves_multiple_private_contexts(monkeypatch):
 
 # ── Validation counts remain reproducible: evaluation cohorts ────────────────
 
+# evaluated_at is relative to today: a fixed date ages out of the 30-day rolling window and time-bombs the tests.
 def _seed_evaluated_shared_row(ticker, horizon_days, as_of_date, *, actual_direction, predicted_direction,
                                trigger_event_id=None) -> None:
     from portfolio_agent.tools.market_context import build_market_context
@@ -374,7 +375,7 @@ def _seed_evaluated_shared_row(ticker, horizon_days, as_of_date, *, actual_direc
                                       actual_direction = ?, predicted_direction = ?
                WHERE id = (SELECT id FROM predictions WHERE ticker = ? AND horizon_days = ?
                            ORDER BY id DESC LIMIT 1)""",
-            ["2026-09-21T00:00:00", as_of_date, actual_direction, predicted_direction, ticker, horizon_days],
+            [date.today().isoformat() + "T00:00:00", as_of_date, actual_direction, predicted_direction, ticker, horizon_days],
         )
         c.commit()
 

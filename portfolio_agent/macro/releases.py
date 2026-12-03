@@ -169,7 +169,7 @@ def fetch_recent_releases(lookback_days: int = 30) -> list[dict]:
             severity = classify_surprise(series_key, actual_val, prior_val)
 
             release_id = hashlib.md5(
-                f"{series_id}:{release_dt}".encode()
+                f"{series_id}:{release_dt}".encode(), usedforsecurity=False
             ).hexdigest()[:16]
 
             raw = json.dumps({

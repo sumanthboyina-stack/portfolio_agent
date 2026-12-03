@@ -1,0 +1,127 @@
+# Phase 10 CI. Every job is read-only (contents: read). Third-party actions are pinned to a major version; pin to SHAs before go-live (docs/security-debt.md).
+name: CI
+on:
+  push:
+    branches: [main, reengineering]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt -r requirements-api.txt
+      - run: pytest -q                  # core suite
+      - run: pytest tests_api -q        # API suite: authz matrix, CSRF, two-owner, rate-limit, redaction, OpenAPI drift
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: web-react } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web-react/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  schema-drift:        # the committed openapi.json + schema.d.ts must equal what the API serves
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web-react/package-lock.json }
+      - run: pip install -r requirements.txt -r requirements-api.txt
+      - run: npm ci
+        working-directory: web-react
+      - run: PYTHON=python npm run gen:api
+        working-directory: web-react
+      - run: git diff --exit-code -- web-react/src/api
+
+  e2e:                 # Playwright against the real API + stub IdP + Vite (scripts/dev_stack.py). docker-compose arrives in Phase 11.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web-react/package-lock.json }
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt -r requirements-api.txt   # playwright.config starts ../.venv/bin/python
+      - run: npm ci
+        working-directory: web-react
+      - run: npx playwright install --with-deps chromium
+        working-directory: web-react
+      - run: npx playwright test
+        working-directory: web-react
+        env: { CI: "1" }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-results, path: web-react/test-results, retention-days: 7 }
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: "pip-audit (API / worker requirements, must be clean)"
+        run: pip install pip-audit && pip-audit -r requirements-api.txt --no-deps --disable-pip
+      - name: "pip-audit (core requirements, reported only, see docs/security-debt.md)"
+        continue-on-error: true
+        run: pip-audit -r requirements.txt --disable-pip
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: npm audit
+        run: npm audit --audit-level=high
+        working-directory: web-react
+
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: { image: semgrep/semgrep:latest }
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --error --config p/python --config p/react --config p/owasp-top-ten --exclude web --exclude tests --exclude tests_api --exclude node_modules api worker portfolio_agent web-react/src
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  zap-baseline:        # passive OWASP ZAP scan of the running API (dev stack) -- headers, cookies, info leaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt -r requirements-api.txt
+      - name: start the dev stack
+        run: |
+          ENV=dev WEB_ORIGIN=http://localhost:5173 python scripts/dev_stack.py > /tmp/dev_stack.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8000/api/v1/health && break; sleep 1; done
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://127.0.0.1:8000/api/v1/health
+          rules_file_name: .zap/rules.tsv
+          cmd_options: -a
+          allow_issue_writing: false

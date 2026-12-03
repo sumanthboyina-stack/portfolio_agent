@@ -488,7 +488,7 @@ def update_ticker_news_model(
 
 def _title_hash(title: str) -> str:
     """MD5 of the lowercased, stripped title — stable across minor formatting diffs."""
-    return hashlib.md5(title.strip().lower().encode()).hexdigest()
+    return hashlib.md5(title.strip().lower().encode(), usedforsecurity=False).hexdigest()
 
 
 def load_seen_hashes(tickers: list[str], lookback_days: int = 7) -> dict[str, set[str]]:

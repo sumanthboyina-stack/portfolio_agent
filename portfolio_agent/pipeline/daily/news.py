@@ -177,7 +177,7 @@ def _triage_news_tickers(
 
     def _compute_hashes(arts: list[dict]) -> set[str]:
         return {
-            _hashlib.md5((a.get("title") or "").strip().lower().encode()).hexdigest()
+            _hashlib.md5((a.get("title") or "").strip().lower().encode(), usedforsecurity=False).hexdigest()
             for a in arts if (a.get("title") or "").strip()
         }
 

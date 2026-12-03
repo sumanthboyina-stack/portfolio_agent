@@ -1,0 +1,2 @@
+# ZAP baseline rules: id<TAB>action<TAB>reason. Dev stack is plain http on 127.0.0.1, so HSTS-style findings are expected here.
+10035	IGNORE	(Strict-Transport-Security is set only over https in prod)

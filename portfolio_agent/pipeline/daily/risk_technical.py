@@ -76,7 +76,7 @@ def _holdings_signature(holdings: list[dict]) -> str:
         f"{str(h.get('ticker', '')).upper()}:{round(float(h.get('shares') or 0), 4)}"
         for h in holdings if h.get("ticker")
     )
-    return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
+    return hashlib.sha1("|".join(parts).encode(), usedforsecurity=False).hexdigest()[:16]  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- non-security bucketing key
 
 
 def _price_stats(tickers: list[str]) -> dict[str, dict]:
