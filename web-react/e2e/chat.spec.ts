@@ -20,7 +20,7 @@ test('member creates, lists and deletes conversations', async ({ page }) => {
   await signIn(page, 'member', '/login');
   await page.goto('/chat');
   await expect(page.getByRole('heading', { name: 'Stock Analysis' })).toBeVisible();
-  await page.getByRole('button', { name: 'New conversation' }).click();
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await expect(page).toHaveURL(/\/chat\/[A-Za-z0-9_-]+$/);
   const list = page.getByRole('complementary', { name: 'Conversations' });
   await expect(list.getByRole('button', { name: 'New conversation', exact: true }).first()).toBeVisible();
@@ -42,7 +42,7 @@ test('send box counts characters and caps at 4000', async ({ page }) => {
 test('a stubbed stream shows steps, the streamed answer and a plan card', async ({ page }) => {
   await signIn(page, 'member', '/login');
   await page.goto('/chat');
-  await page.getByRole('button', { name: 'New conversation' }).click();
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await expect(page).toHaveURL(/\/chat\/[A-Za-z0-9_-]+$/);
   // After the turn the page refetches the stored messages; serve what the real API would have stored.
   let turned = false;
@@ -86,7 +86,7 @@ test('a stubbed stream shows steps, the streamed answer and a plan card', async 
 test('429 and 409 explain themselves, keep the text and never retry the POST', async ({ page }) => {
   await signIn(page, 'member', '/login');
   await page.goto('/chat');
-  await page.getByRole('button', { name: 'New conversation' }).click();
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
   await expect(page).toHaveURL(/\/chat\/[A-Za-z0-9_-]+$/);
   let posts = 0;
   let mode: 429 | 409 = 429;
