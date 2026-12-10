@@ -29,10 +29,10 @@ def _ticker(t: str) -> str:
 
 
 @router.get("/predictions-board", response_model=BoardResponse)
-def predictions_board(as_of: date | None = Query(None), horizon_days: int | None = Query(None, ge=1, le=400),
+def predictions_board(as_of: date | None = Query(None), as_of_end: date | None = Query(None), horizon_days: int | None = Query(None, ge=1, le=400),
                       min_conviction: float = Query(0, ge=0, le=10), trigger: Literal["All", "scheduled", "event"] = Query("All"),
                       hide_low_edge: bool = Query(False), ctx: RequestContext = Depends(ctx_dep)) -> BoardResponse:
-    return BoardResponse(**bv.board(ctx, as_of, horizon_days, min_conviction, trigger, hide_low_edge))
+    return BoardResponse(**bv.board(ctx, as_of, horizon_days, min_conviction, trigger, hide_low_edge, as_of_end))
 
 
 @router.get("/predictions-board/{ticker}", response_model=DrillResponse)

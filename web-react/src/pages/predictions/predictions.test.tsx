@@ -225,6 +225,18 @@ describe('Predictions page', () => {
     });
   });
 
+  it('a date range sends as_of and as_of_end, and can be switched back to one date', async () => {
+    const calls = setup({ '/predictions-board': ok(BOARD) }, '/predictions?date=2026-12-01&to=2026-12-03');
+    await screen.findByText(/Predictions available/);
+    const u = new URL(calls[0] as string, 'https://x');
+    expect(u.searchParams.get('as_of')).toBe('2026-12-01');
+    expect(u.searchParams.get('as_of_end')).toBe('2026-12-03');
+    expect(screen.getByLabelText('To')).toHaveValue('2026-12-03');
+    await userEvent.setup().selectOptions(screen.getByLabelText('Date filter'), 'single');
+    await waitFor(() => expect(screen.queryByLabelText('To')).toBeNull());
+    await waitFor(() => expect(new URL(calls.at(-1) as string, 'https://x').searchParams.has('as_of_end')).toBe(false));
+  });
+
   it('opens the drill-down and renders model text as text', async () => {
     setup({
       '/predictions-board/KO/prices': ok({

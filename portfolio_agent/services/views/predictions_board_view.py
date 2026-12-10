@@ -70,15 +70,20 @@ def system_strip(selected: date, n_today: int) -> dict:
             "matured": int(s["n_matured"]), "brier_5d": clean(s["brier_5d"])}
 
 
-def board(ctx, selected: date | None, horizon_days: int | None, min_conviction: float, trigger: str, hide_low_edge: bool) -> dict:
+def board(ctx, selected: date | None, horizon_days: int | None, min_conviction: float, trigger: str, hide_low_edge: bool,
+          selected_end: date | None = None) -> dict:
     latest = pv._latest_as_of_date()
     sel = selected or latest
-    df = pv._load_predictions(sel, horizon_days, min_conviction, owner=ctx.actor)
+    end = selected_end if selected_end and selected_end != sel else None
+    if end and end < sel:
+        sel, end = end, sel
+    df = pv._load_predictions(sel, horizon_days, min_conviction, owner=ctx.actor, end_date=end)
     df_all = pv._load_predictions(None)               # shared only: a system-wide stat never includes one viewer's private rows
-    n_today = 0 if df_all.empty else int((df_all["as_of_date"] == sel.isoformat()).sum())
-    strip = system_strip(sel, n_today)
+    n_today = 0 if df_all.empty else int(((df_all["as_of_date"] >= sel.isoformat()) & (df_all["as_of_date"] <= (end or sel).isoformat())).sum())
+    strip = system_strip(end or sel, n_today)
+    out_end = end.isoformat() if end else None
     if df.empty:
-        return {"as_of_date": sel.isoformat(), "latest_as_of_date": latest.isoformat(), "strip": strip, "rows": [], "opportunity_tickers": 0}
+        return {"as_of_date": sel.isoformat(), "as_of_end": out_end, "latest_as_of_date": latest.isoformat(), "strip": strip, "rows": [], "opportunity_tickers": 0}
 
     if trigger != "All" and "trigger_type" in df.columns:
         pref = "scheduled" if trigger == "scheduled" else "event"
@@ -104,7 +109,7 @@ def board(ctx, selected: date | None, horizon_days: int | None, min_conviction: 
         if not df_port.empty:
             overlay = pv._personal_overlay(ctx, df_port["ticker"].unique().tolist())
             rows = [_row(r, edge_cache, overlay) for r in df_port.to_dict("records")][:800]
-    return {"as_of_date": sel.isoformat(), "latest_as_of_date": latest.isoformat(), "strip": strip, "rows": rows,
+    return {"as_of_date": sel.isoformat(), "as_of_end": out_end, "latest_as_of_date": latest.isoformat(), "strip": strip, "rows": rows,
             "opportunity_tickers": int(df_opp["ticker"].nunique()) if not df_opp.empty else 0}
 
 

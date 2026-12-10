@@ -2260,6 +2260,8 @@ export interface components {
         BoardResponse: {
             /** As Of Date */
             as_of_date: string;
+            /** As Of End */
+            as_of_end?: string | null;
             /** Latest As Of Date */
             latest_as_of_date: string;
             strip: components["schemas"]["SystemStrip"];
@@ -8851,6 +8853,7 @@ export interface operations {
         parameters: {
             query?: {
                 as_of?: string | null;
+                as_of_end?: string | null;
                 horizon_days?: number | null;
                 min_conviction?: number;
                 trigger?: "All" | "scheduled" | "event";

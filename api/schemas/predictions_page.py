@@ -62,6 +62,7 @@ class SystemStrip(ApiModel):
 
 class BoardResponse(ApiModel):
     as_of_date: str = Field(max_length=20)
+    as_of_end: str | None = Field(None, max_length=20)       # set when a date RANGE (as_of_date .. as_of_end) is shown
     latest_as_of_date: str = Field(max_length=20)
     strip: SystemStrip
     rows: list[BoardRow] = Field(max_length=800)

@@ -5237,6 +5237,23 @@
             }
           },
           {
+            "name": "as_of_end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of End"
+            }
+          },
+          {
             "name": "horizon_days",
             "in": "query",
             "required": false,
@@ -7077,6 +7094,18 @@
             "type": "string",
             "maxLength": 20,
             "title": "As Of Date"
+          },
+          "as_of_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of End"
           },
           "latest_as_of_date": {
             "type": "string",

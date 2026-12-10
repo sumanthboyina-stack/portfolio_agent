@@ -25,8 +25,12 @@ def _load_predictions(
     horizon_days: int | None = None,
     min_conviction: float = 0,
     owner: str | None = None,
+    end_date: date | None = None,
 ) -> pd.DataFrame:
     """
+    end_date: with selected_date, a date RANGE [selected_date, end_date] (inclusive); the latest row per ticker/horizon
+    inside the range is kept. Without it, selected_date is a single day.
+
     Load the latest SHARED prediction per ticker/horizon for the given date (or
     all dates if None) -- scoped to SHARED_SCOPES so a private chat forecast
     (scope='private', written by web/pages/4_🤖_Chat.py for whoever asked) never
@@ -74,7 +78,10 @@ def _load_predictions(
         df["is_own_private"] = pd.Series(dtype=bool)
         return df
 
-    if selected_date is not None:
+    if selected_date is not None and end_date is not None and end_date != selected_date:
+        lo, hi = sorted((selected_date, end_date))
+        df = df[(df["as_of_date"] >= lo.isoformat()) & (df["as_of_date"] <= hi.isoformat())]
+    elif selected_date is not None:
         df = df[df["as_of_date"] == selected_date.isoformat()]
 
     if horizon_days is not None:

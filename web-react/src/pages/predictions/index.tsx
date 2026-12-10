@@ -14,13 +14,12 @@ const HORIZONS: Record<string, number | undefined> = { All: undefined, '5d': 5, 
 
 function SystemStrip({ b }: { b: Board }) {
   const s = b.strip;
+  const when = b.as_of_end ? `${b.as_of_date} → ${b.as_of_end}` : b.as_of_date;
   return (
     <div className="strip" aria-label="System status">
       <div className="grp">
         <span className={`dot ${s.has_predictions ? 'tone-success' : 'tone-danger'}`} aria-hidden="true" />
-        <span>
-          {s.has_predictions ? `Predictions available for ${b.as_of_date}` : `No predictions for ${b.as_of_date}`}
-        </span>
+        <span>{s.has_predictions ? `Predictions available for ${when}` : `No predictions for ${when}`}</span>
         <span>|</span>
         <span>
           Last run: <b>{s.last_run ?? '—'}</b>
@@ -58,6 +57,8 @@ function SystemStrip({ b }: { b: Board }) {
 export default function Page() {
   const [sp, setSp] = useSearchParams();
   const asOf = sp.get('date') ?? '';
+  const asOfEnd = sp.get('to') ?? '';
+  const [rangeMode, setRangeMode] = useState(!!sp.get('to'));
   const horizon = sp.get('h') ?? 'All';
   const trigger = sp.get('trigger') ?? 'All';
   const conv = Number(sp.get('conv') ?? 0) || 0;
@@ -84,12 +85,13 @@ export default function Page() {
   }, [convInput]);
 
   const q = useQuery({
-    queryKey: ['predictions-board', asOf, horizon, trigger, conv, hideLow],
+    queryKey: ['predictions-board', asOf, asOfEnd, horizon, trigger, conv, hideLow],
     placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<Board>('/predictions-board', {
         query: {
           as_of: asOf || undefined,
+          as_of_end: asOfEnd && asOf ? asOfEnd : undefined,
           horizon_days: HORIZONS[horizon],
           trigger,
           min_conviction: conv,
@@ -129,16 +131,46 @@ export default function Page() {
       <PageHeader title="Predictions" subtitle="Forecasts for your holdings and watchlist" />
       <div className="controls">
         <div className="field">
-          <label htmlFor="p-date">Prediction date</label>
+          <label htmlFor="p-mode">Date filter</label>
+          <select
+            id="p-mode"
+            value={rangeMode ? 'range' : 'single'}
+            onChange={(e) => {
+              const r = e.target.value === 'range';
+              setRangeMode(r);
+              if (!r) set('to', null);
+            }}
+            title="Show one prediction date, or every date in a range (latest prediction per ticker and horizon)"
+          >
+            <option value="single">Single date</option>
+            <option value="range">Date range</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="p-date">{rangeMode ? 'From' : 'Prediction date'}</label>
           <input
             id="p-date"
             type="date"
             value={asOf || b?.as_of_date || ''}
-            max={maxDate}
+            max={rangeMode && asOfEnd ? asOfEnd : maxDate}
             onChange={(e) => set('date', e.target.value || null)}
-            title="Show predictions for this date"
+            title={rangeMode ? 'First prediction date to include' : 'Show predictions for this date'}
           />
         </div>
+        {rangeMode && (
+          <div className="field">
+            <label htmlFor="p-to">To</label>
+            <input
+              id="p-to"
+              type="date"
+              value={asOfEnd || b?.as_of_end || b?.as_of_date || ''}
+              min={asOf || b?.as_of_date || undefined}
+              max={maxDate}
+              onChange={(e) => set('to', e.target.value || null)}
+              title="Last prediction date to include"
+            />
+          </div>
+        )}
         <div className="field">
           <label htmlFor="p-h">Horizon</label>
           <select
@@ -216,8 +248,9 @@ export default function Page() {
           </details>
           {b.opportunity_tickers > 0 && (
             <p className="muted" style={{ fontSize: '0.8rem' }}>
-              {b.opportunity_tickers} trending-discovery ticker(s) analyzed for {b.as_of_date} — see the Opportunity
-              Engine page for these, ranked against your portfolio.
+              {b.opportunity_tickers} trending-discovery ticker(s) analyzed for{' '}
+              {b.as_of_end ? `${b.as_of_date} → ${b.as_of_end}` : b.as_of_date} — see the Opportunity Engine page for
+              these, ranked against your portfolio.
             </p>
           )}
           <p>
