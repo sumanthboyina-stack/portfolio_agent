@@ -72,9 +72,11 @@ def _create_schema(conn: sqlite3.Connection) -> None:
 def _migrate(conn: sqlite3.Connection) -> None:
     migrate_columns(conn, "universe_tickers", [
         ("market_cap_category", "TEXT"),
+        ("delisted_at", "TEXT"),          # set when Yahoo stops returning prices (acquired / delisted); excluded from screening
     ])
     migrate_columns(conn, "screening_signals", [
         ("fwd_return", "REAL"),
+        ("outcome_status", "TEXT"),       # 'unscorable' = the ticker stopped trading, so no forward return can ever be computed
     ])
     _dedupe_and_constrain_signals(conn)
 
@@ -167,21 +169,25 @@ def mark_refreshed(index_name: str, count: int) -> None:
 def get_tickers(
     tier: Optional[str] = None,
     exclude: Optional[set[str]] = None,
+    include_delisted: bool = False,
 ) -> list[str]:
     """
     Return tickers from universe_tickers.
     tier=None → all tiers. exclude → uppercase set to omit (e.g. core pipeline tickers).
+    Tickers marked delisted (no price data any more) are omitted unless include_delisted=True
+    (use that when you only need "is this a known symbol", not "should I screen it").
     """
     exclude = {t.upper() for t in (exclude or set())}
+    where = "" if include_delisted else " AND delisted_at IS NULL"
     with _db() as c:
         if tier:
             rows = c.execute(
-                "SELECT ticker FROM universe_tickers WHERE tier = ? ORDER BY ticker",
+                f"SELECT ticker FROM universe_tickers WHERE tier = ?{where} ORDER BY ticker",
                 (tier,),
             ).fetchall()
         else:
             rows = c.execute(
-                "SELECT ticker FROM universe_tickers ORDER BY tier, ticker"
+                f"SELECT ticker FROM universe_tickers WHERE 1=1{where} ORDER BY tier, ticker"
             ).fetchall()
     return [r["ticker"] for r in rows if r["ticker"] not in exclude]
 
@@ -342,6 +348,7 @@ def get_signals_needing_outcome(
             SELECT id, ticker, signal_date
             FROM screening_signals
             WHERE fwd_return IS NULL
+              AND outcome_status IS NULL
               AND signal_date <= date('now', ?)
               AND signal_date >= date('now', ?)
             ORDER BY signal_date ASC
@@ -360,6 +367,34 @@ def record_signal_outcome(signal_id: int, fwd_return: float) -> None:
             (fwd_return, signal_id),
         )
         c.commit()
+
+
+def mark_delisted(ticker: str) -> int:
+    """
+    The ticker has stopped trading (acquired / delisted): take it out of screening and stop retrying its
+    unscored signals. Returns how many signal rows were closed. Reversible via clear_delisted().
+    """
+    t = ticker.upper()
+    with _db() as c:
+        c.execute("UPDATE universe_tickers SET delisted_at = date('now') WHERE ticker = ? AND delisted_at IS NULL", (t,))
+        cur = c.execute(
+            "UPDATE screening_signals SET outcome_status = 'unscorable' WHERE ticker = ? AND fwd_return IS NULL AND outcome_status IS NULL",
+            (t,),
+        )
+        c.commit()
+        return cur.rowcount
+
+
+def clear_delisted(ticker: str) -> None:
+    """Undo mark_delisted() for a ticker that trades again (its closed signals stay closed)."""
+    with _db() as c:
+        c.execute("UPDATE universe_tickers SET delisted_at = NULL WHERE ticker = ?", (ticker.upper(),))
+        c.commit()
+
+
+def get_delisted_tickers() -> list[str]:
+    with _db() as c:
+        return [r["ticker"] for r in c.execute("SELECT DISTINCT ticker FROM universe_tickers WHERE delisted_at IS NOT NULL ORDER BY ticker")]
 
 
 # ── Conviction ranking (shared by Opportunities page + morning batch) ─────────

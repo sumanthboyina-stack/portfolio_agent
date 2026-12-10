@@ -200,6 +200,17 @@ def screen_universe(
     return promoted
 
 
+def _stopped_trading(ticker: str) -> bool:
+    """True when Yahoo has no bars for *ticker* in the last ~2 weeks while it still has them for SPY (so it is not a Yahoo outage)."""
+    import yfinance as yf
+    try:
+        if yf.Ticker("SPY").history(period="14d").empty:
+            return False
+        return yf.Ticker(ticker).history(period="14d").empty
+    except Exception:
+        return False
+
+
 def evaluate_screener_outcomes(log=None) -> dict:
     """
     Score forward returns for screening_signals rows that are now old enough
@@ -211,7 +222,7 @@ def evaluate_screener_outcomes(log=None) -> dict:
     is consistently ~1 week out from signal_date. Rows whose price data is
     still missing are left for a later run rather than retried in this pass.
     """
-    from portfolio_agent.tools.universe_db import get_signals_needing_outcome, record_signal_outcome
+    from portfolio_agent.tools.universe_db import get_signals_needing_outcome, mark_delisted, record_signal_outcome
     from portfolio_agent.tools.yfinance_tools import get_close
     from datetime import date
 
@@ -223,12 +234,23 @@ def evaluate_screener_outcomes(log=None) -> dict:
     data_missing = 0
     errors = 0
 
+    gone: set[str] = set()          # tickers confirmed delisted this run: their other rows are already closed
+    checked: set[str] = set()
     for row in due:
+        if row["ticker"] in gone:
+            continue
         try:
             entry = get_close(row["ticker"], row["signal_date"])
-            exit_ = get_close(row["ticker"], today)
+            exit_ = get_close(row["ticker"], today) if entry else None
             if not entry or not exit_:
                 data_missing += 1
+                if row["ticker"] not in checked:
+                    checked.add(row["ticker"])
+                    if _stopped_trading(row["ticker"]):
+                        n = mark_delisted(row["ticker"])
+                        gone.add(row["ticker"])
+                        _l.info(f"  [screener] {row['ticker']}: no price data any more — marked delisted, {n} signal(s) closed",
+                                event_type="info")
                 continue
             fwd_return = (exit_ / entry) - 1.0
             record_signal_outcome(row["id"], fwd_return)

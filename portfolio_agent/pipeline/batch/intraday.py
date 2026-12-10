@@ -88,7 +88,7 @@ def _known_universe() -> set[str]:
     """The loaded universe symbols (empty when none is loaded, which disables the symbol check)."""
     try:
         from portfolio_agent.tools.universe_db import get_tickers
-        return {t.upper() for t in get_tickers()}
+        return {t.upper() for t in get_tickers(include_delisted=True)}
     except Exception:
         return set()
 

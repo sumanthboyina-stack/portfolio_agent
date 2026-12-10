@@ -71,7 +71,7 @@ def known_tickers(ctx=None, *, ttl: float = 300.0) -> frozenset[str]:
             pass
         try:
             from portfolio_agent.tools.universe_db import get_tickers
-            known.update(t.upper() for t in get_tickers())
+            known.update(t.upper() for t in get_tickers(include_delisted=True))
         except Exception:
             pass
         _KNOWN = (now, frozenset(known))
