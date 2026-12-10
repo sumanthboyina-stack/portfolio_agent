@@ -210,3 +210,26 @@
   border-radius: var(--radius);
   background: #fff;
 }
+
+.pf-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.pf-head .field {
+  margin-bottom: 0;
+}
+.pf-head .pf-line {
+  flex: 1;
+  min-width: 200px;
+}
+.pf-more > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.pf-more[open] > summary {
+  margin-bottom: 10px;
+}

@@ -52,16 +52,25 @@ export function Metric({
   label,
   value,
   hint,
+  info,
   tone,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
+  /** Long explanation: shown on hover (title) instead of as a paragraph under the number. */
+  info?: string;
   tone?: 'pos' | 'neg' | 'flat';
 }) {
   return (
     <div className="metric">
-      <div className="metric-label">{label}</div>
+      <div
+        className="metric-label"
+        title={info}
+        style={info ? { cursor: 'help', textDecoration: 'underline dotted' } : undefined}
+      >
+        {label}
+      </div>
       <div className={`metric-value${tone ? ` ${tone}` : ''}`}>{value}</div>
       {hint && <div className="metric-hint muted">{hint}</div>}
     </div>

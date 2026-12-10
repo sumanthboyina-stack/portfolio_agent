@@ -7,7 +7,7 @@ import { AddPositionDialog } from './AddPosition';
 import { ImportDialog } from './Imports';
 import { usePfMutation, useAccounts, useHoldings, type Holding } from './api';
 import { accountLabel, brokerLabel, DASH, fmtMoney, fmtPct, fmtShares3, isSyntheticTicker, titleCase } from './fmt';
-import { ConfirmDialog, Field, Flash, WriteError } from './parts';
+import { ConfirmDialog, Field, Flash, Tile, WriteError } from './parts';
 
 type Col = {
   key: string;
@@ -179,31 +179,31 @@ export function HoldingsSection({ go }: { go: (s: string) => void }) {
   return (
     <div className="stack">
       <Flash message={flash} onDismiss={() => setFlash(null)} />
-      <Field label="Portfolio scope" hint="Every section below follows this selection unless it says otherwise.">
-        {(id) => (
-          <select id={id} className="pf-select" value={scope} onChange={(e) => setScope(e.target.value)}>
-            <option value="all">All accounts ({active.length})</option>
-            {[...active]
-              .sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)))
-              .map((a) => (
-                <option key={a.id} value={String(a.id)}>
-                  {accountLabel(a)}
-                </option>
-              ))}
-          </select>
-        )}
-      </Field>
-
-      <Card title="My Holdings">
-        <div className="row-actions" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <strong>My Portfolio</strong> <span className="muted">· {scopeLabel}</span>
-            <div className="pf-line">
-              Holdings last imported <b>{imported}</b> · Quotes as of <b>{priceTxt}</b>
-              {fr.price_missing > 0 && <span className="pf-warn"> ({fr.price_missing} missing)</span>}
-            </div>
+      <Card title="My Portfolio">
+        <div className="pf-head">
+          <Field label="Portfolio scope">
+            {(id) => (
+              <select id={id} className="pf-select" value={scope} onChange={(e) => setScope(e.target.value)}>
+                <option value="all">All accounts ({active.length})</option>
+                {[...active]
+                  .sort((a, b) => accountLabel(a).localeCompare(accountLabel(b)))
+                  .map((a) => (
+                    <option key={a.id} value={String(a.id)}>
+                      {accountLabel(a)}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </Field>
+          <div
+            className="pf-line"
+            style={{ cursor: 'help' }}
+            title={`Statement date ${range(fr.statement_date)} · Last imported ${range(fr.imported_at, 16)} · Prices as of ${range(fr.price_as_of)}`}
+          >
+            Imported <b>{imported}</b> · Quotes as of <b>{priceTxt}</b>
+            {fr.price_missing > 0 && <span className="pf-warn"> ({fr.price_missing} missing)</span>}
           </div>
-          <div className="row-actions">
+          <div className="row-actions pf-head-actions">
             <button type="button" className="btn primary" onClick={() => setShowImport(true)}>
               Update holdings
             </button>
@@ -216,52 +216,47 @@ export function HoldingsSection({ go }: { go: (s: string) => void }) {
           <Metric
             label="Imported securities value"
             value={valued ? fmtMoney(summary.securities_value) : DASH}
-            hint="Sum of positions that have a current price. Cash is not included."
+            info="Sum of positions that have a current price. Cash is not included."
           />
           <Metric
             label="Cash (separate)"
             value={summary.cash_accounts ? fmtMoney(summary.cash_balance) : DASH}
-            hint="Cash / money-market balances read from broker files. Kept apart from securities value."
+            info="Cash / money-market balances read from broker files. Kept apart from securities value."
           />
           <Metric
             label="Unrealized gain/loss"
             value={unreal !== null && unreal !== undefined ? fmtMoney(unreal, true) : DASH}
             tone={unreal === null || unreal === undefined ? undefined : signClass(unreal)}
             hint={
-              (summary.unrealized_pct !== null && summary.unrealized_pct !== undefined
-                ? fmtPct(summary.unrealized_pct, 2, true) + '. '
-                : '') +
+              summary.unrealized_pct !== null && summary.unrealized_pct !== undefined
+                ? fmtPct(summary.unrealized_pct, 2, true)
+                : undefined
+            }
+            info={
               'Value minus recorded cost basis, over the positions that have both.' +
               (summary.cost_known_count < valued
                 ? ` Based on ${summary.cost_known_count} of ${valued} valued positions; the rest have no recorded cost, so they are left out rather than counted as profit.`
                 : '')
             }
           />
-          <Metric label="Positions" value={summary.holding_count} />
+          <Metric
+            label="Positions"
+            value={summary.holding_count}
+            hint={`${valued} valued`}
+            info={
+              summary.cash_accounts
+                ? `Cash from ${summary.cash_accounts} account${summary.cash_accounts !== 1 ? 's' : ''} is shown separately.`
+                : 'Cash excluded (no cash lines in the imports).'
+            }
+          />
         </div>
-        <p className="pf-line">
-          <b>
-            {valued} of {summary.holding_count}
-          </b>{' '}
-          positions valued
-          {' · '}
-          {summary.cash_accounts
-            ? `cash from ${summary.cash_accounts} account${summary.cash_accounts !== 1 ? 's' : ''} shown separately`
-            : 'cash excluded (no cash lines in the imports)'}
-          {summary.unvalued_count > 0 && (
-            <span className="pf-warn">
-              {' · '}
-              {summary.unvalued_count} price{summary.unvalued_count !== 1 ? 's' : ''} unavailable:{' '}
-              {summary.unvalued_tickers.join(', ')}
-            </span>
-          )}
-          {summary.cost_known_count < valued && ` · cost basis known for ${summary.cost_known_count} of ${valued}`}
-        </p>
-        <p className="pf-line faint">
-          Statement date <b>{range(fr.statement_date)}</b> · Last imported <b>{range(fr.imported_at, 16)}</b> · Prices
-          as of <b>{range(fr.price_as_of)}</b>
-          {fr.price_missing > 0 && <span className="pf-warn"> ({fr.price_missing} missing)</span>}
-        </p>
+        {(summary.unvalued_count > 0 || summary.cost_known_count < valued) && (
+          <p className="pf-line pf-warn">
+            {summary.unvalued_count > 0 &&
+              `${summary.unvalued_count} price${summary.unvalued_count !== 1 ? 's' : ''} unavailable: ${summary.unvalued_tickers.join(', ')}. `}
+            {summary.cost_known_count < valued && `Cost basis known for ${summary.cost_known_count} of ${valued}.`}
+          </p>
+        )}
       </Card>
 
       <Card title={`Holdings · ${scopeLabel} · ${hq.items.length} positions`}>
@@ -273,13 +268,13 @@ export function HoldingsSection({ go }: { go: (s: string) => void }) {
         />
       </Card>
 
-      <Card title="Sector Allocation">
+      <Tile title="Sector Allocation" open>
         <AllocationCard items={hq.items} sector={hq.allocation} />
-      </Card>
+      </Tile>
 
-      <Card title="Performance">
+      <Tile title="Performance">
         <PerformanceCard scope={scope} />
-      </Card>
+      </Tile>
       {dialogs}
     </div>
   );
@@ -368,63 +363,68 @@ function HoldingsTable({
             />
           )}
         </Field>
-        <label>
-          <input type="checkbox" checked={group} onChange={(e) => setGroup(e.target.checked)} /> Group by account
-        </label>
-        <label title="Fewer columns for narrow screens.">
-          <input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)} /> Compact
-        </label>
-        <Field label="Type">
-          {(id) => (
-            <select id={id} className="pf-select" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All types</option>
-              {types.map((t) => (
-                <option key={t} value={t}>
-                  {t === 'UNKNOWN' ? 'Unknown' : titleCase(t)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Asset class">
-          {(id) => (
-            <select id={id} className="pf-select" value={klass} onChange={(e) => setKlass(e.target.value)}>
-              <option value="">All asset classes</option>
-              {classes.map((t) => (
-                <option key={t} value={t}>
-                  {t === 'UNKNOWN' ? 'Unknown' : titleCase(t)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
         <button type="button" className="btn" onClick={onAdd}>
           Add a position
         </button>
       </div>
-      {!compact && (
-        <details>
-          <summary>Columns</summary>
-          <div className="pf-cols">
-            {ALL_COLS.map((c) => (
-              <label key={c.key}>
-                <input
-                  type="checkbox"
-                  checked={cols.includes(c.key)}
-                  onChange={(e) =>
-                    setCols(
-                      e.target.checked
-                        ? ALL_COLS.map((x) => x.key).filter((k) => k === c.key || cols.includes(k))
-                        : cols.filter((k) => k !== c.key),
-                    )
-                  }
-                />{' '}
-                {c.header}
-              </label>
-            ))}
+      <details className="pf-more">
+        <summary>Filters &amp; columns</summary>
+        <div className="pf-toolbar">
+          <label>
+            <input type="checkbox" checked={group} onChange={(e) => setGroup(e.target.checked)} /> Group by account
+          </label>
+          <label title="Fewer columns for narrow screens.">
+            <input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)} /> Compact
+          </label>
+          <Field label="Type">
+            {(id) => (
+              <select id={id} className="pf-select" value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="">All types</option>
+                {types.map((t) => (
+                  <option key={t} value={t}>
+                    {t === 'UNKNOWN' ? 'Unknown' : titleCase(t)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Asset class">
+            {(id) => (
+              <select id={id} className="pf-select" value={klass} onChange={(e) => setKlass(e.target.value)}>
+                <option value="">All asset classes</option>
+                {classes.map((t) => (
+                  <option key={t} value={t}>
+                    {t === 'UNKNOWN' ? 'Unknown' : titleCase(t)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+        {!compact && (
+          <div>
+            <div className="muted pf-hint">Columns</div>
+            <div className="pf-cols">
+              {ALL_COLS.map((c) => (
+                <label key={c.key}>
+                  <input
+                    type="checkbox"
+                    checked={cols.includes(c.key)}
+                    onChange={(e) =>
+                      setCols(
+                        e.target.checked
+                          ? ALL_COLS.map((x) => x.key).filter((k) => k === c.key || cols.includes(k))
+                          : cols.filter((k) => k !== c.key),
+                      )
+                    }
+                  />{' '}
+                  {c.header}
+                </label>
+              ))}
+            </div>
           </div>
-        </details>
-      )}
+        )}
+      </details>
       {rows.length === 0 ? (
         <EmptyState>No positions match that search.</EmptyState>
       ) : group ? (
@@ -470,7 +470,6 @@ function HoldingsTable({
             DASH
           )}
         </span>
-        <span className="muted">Select a row to edit or remove that position.</span>
       </div>
       {sel && (
         <EditPosition key={`${sel.id}-${sel.version}`} h={sel} onFlash={onFlash} onClose={() => setSelected(null)} />

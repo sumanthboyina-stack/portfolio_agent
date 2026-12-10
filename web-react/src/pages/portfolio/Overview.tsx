@@ -15,9 +15,9 @@ export function Overview({ go }: { go: (section: string) => void }) {
   const active = w.goals.filter((g) => g.status === 'ACTIVE');
   return (
     <div className="stack">
-      <p className="muted">
-        Tracked brokerage assets only: imported securities plus cash reported by your accounts. This is not a complete
-        net-worth statement; debts, property, and accounts not added here are excluded.
+      <p className="muted pf-hint">
+        Tracked brokerage assets only, not a complete net worth (debts, property and accounts not added here are
+        excluded).
       </p>
       <div className="grid cols-4">
         <Metric label="Tracked assets" value={fmtMoney(w.tracked_assets)} />
@@ -25,7 +25,7 @@ export function Overview({ go }: { go: (section: string) => void }) {
         <Metric
           label="Cash on file"
           value={w.cash_account_count ? fmtMoney(w.cash_on_file) : DASH}
-          hint="Cash is shown only when an account statement includes a cash balance."
+          info="Cash is shown only when an account statement includes a cash balance."
         />
         <Metric
           label="Unrealized gain/loss"
@@ -34,8 +34,9 @@ export function Overview({ go }: { go: (section: string) => void }) {
           hint={
             w.unrealized_gain_pct !== null && w.unrealized_gain_pct !== undefined
               ? `${w.unrealized_gain_pct >= 0 ? '+' : ''}${w.unrealized_gain_pct.toFixed(2)}%`
-              : 'Shown only when cost basis is recorded for every valued position.'
+              : undefined
           }
+          info="Shown only when cost basis is recorded for every valued position."
         />
       </div>
       {w.unvalued_positions > 0 && (
@@ -82,10 +83,7 @@ export function Overview({ go }: { go: (section: string) => void }) {
           )}
         </Card>
         <Card title={`Financial goals · ${w.active_goal_count} active`}>
-          <p className="muted">
-            Targets are personal planning notes. They are not linked to account balances or presented as funded
-            progress.
-          </p>
+          <p className="muted pf-hint">Planning notes only; not linked to account balances.</p>
           {active.length === 0 && (
             <EmptyState>No active goals yet. Add a target to keep your plans visible.</EmptyState>
           )}
