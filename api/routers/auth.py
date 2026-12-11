@@ -28,6 +28,8 @@ from api.security.sessions import (
     ABSOLUTE_TIMEOUT,
     OIDC_COOKIE,
     SESSION_COOKIE,
+    oidc_cookie_name,
+    session_cookie_name,
     clear_cookie,
     set_oidc_cookie,
     set_session_cookie,
@@ -66,7 +68,7 @@ def _fail(reason: str) -> RedirectResponse:
 
 def _ensure_csrf(request: Request, response: Response, *, rotate: bool = False) -> None:
     secret: bytes = request.app.state.csrf_secret
-    current = request.cookies.get(csrf_mod.CSRF_COOKIE)
+    current = request.cookies.get(csrf_mod.csrf_cookie_name())
     token = current if (current and not rotate and csrf_mod.token_is_valid(secret, current)) else csrf_mod.new_token(secret)
     csrf_mod.set_csrf_cookie(response, token, ABSOLUTE_TIMEOUT)
 
@@ -100,7 +102,7 @@ def create_auth_router(limiter: Limiter) -> APIRouter:
         from portfolio_agent.tools.auth_users_db import resolve_login
 
         store, oidc = request.app.state.sessions, request.app.state.oidc
-        txn = store.consume_login(request.cookies.get(OIDC_COOKIE))  # single use, even on failure
+        txn = store.consume_login(request.cookies.get(oidc_cookie_name()))  # single use, even on failure
         if oidc is None or txn is None or error or not code or not state:
             log.info("login callback rejected: no transaction / idp error / missing params")
             return _fail("signin_failed")
@@ -120,7 +122,7 @@ def create_auth_router(limiter: Limiter) -> APIRouter:
 
         display = claims.name or (claims.email or "").split("@")[0] or "User"
         raw = store.create(user, subject=claims.sub, display_name=display, user_agent=request.headers.get("user-agent"),
-                           replacing=request.cookies.get(SESSION_COOKIE))
+                           replacing=request.cookies.get(session_cookie_name()))
         try:
             dest = safe_next(txn.next_path)
         except BadRequest:
@@ -134,7 +136,7 @@ def create_auth_router(limiter: Limiter) -> APIRouter:
 
     @router.post("/logout", response_model=LogoutResponse)
     def logout(request: Request, response: Response):
-        request.app.state.sessions.delete(request.cookies.get(SESSION_COOKIE))
+        request.app.state.sessions.delete(request.cookies.get(session_cookie_name()))
         clear_cookie(response, SESSION_COOKIE)
         clear_cookie(response, csrf_mod.CSRF_COOKIE, httponly=False, samesite="strict")
         oidc = request.app.state.oidc
@@ -150,7 +152,7 @@ def create_auth_router(limiter: Limiter) -> APIRouter:
             session = get_session(request)
             user = get_user_by_id(session.auth_user_id)
             if user is None or not user.enabled:
-                request.app.state.sessions.delete(request.cookies.get(SESSION_COOKIE))
+                request.app.state.sessions.delete(request.cookies.get(session_cookie_name()))
                 raise AuthenticationError("access revoked")
         except AuthenticationError:
             denied = problem_response(401, detail="Authentication required.", rid=request_id_from_scope(request.scope))

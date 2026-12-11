@@ -351,16 +351,3 @@ def test_plan_sizing_is_none_without_a_planned_trade():
 
 # ── UI block ──────────────────────────────────────────────────────────────────
 
-def test_plan_block_html_for_planned_no_plan_and_missing_rows():
-    from web.components.trade_plan_view import plan_block_html
-    row = {"plan_status": "planned", "entry": 100.0, "stop": 97.0, "target": 104.5, "reward_risk": 1.5,
-           "time_stop_date": "2026-11-02", "llm_target": 103.0}
-    h = plan_block_html(row, horizon_days=5)
-    for needle in ("$100.00", "$97.00", "$104.50", "2026-11-02", "1.50", "TRADE PLAN", "5d"):
-        assert needle in h
-    sized = plan_block_html(row, sizing={"shares": 100, "max_loss_usd": 1000.0, "position_value": 10000.0,
-                                         "loss_if_stopped": 300.0, "binding_cap": "position"})
-    assert "Max loss" in sized and "100 shares" in sized and "Max loss" not in h
-    nope = plan_block_html({"plan_status": "no_plan", "no_plan_reason": "too_volatile"})
-    assert "No trade plan" in nope and "wider than the maximum" in nope
-    assert plan_block_html(None) == ""

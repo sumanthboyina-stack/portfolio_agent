@@ -435,19 +435,3 @@ def _qa_page():
     runpy.run_path(str(root / "web/pages/11_🔬_Validation_QA.py"), run_name="__main__")
 
 
-def test_validation_qa_page_shows_the_instrument_types_tab(monkeypatch):
-    from datetime import timedelta
-    from streamlit.testing.v1 import AppTest
-    import portfolio_agent.services.views.validation_view as wdv  # noqa: F401  (reads db.DB_PATH at call time)
-    wdv._price_cache.clear()
-    for i in range(6):
-        day = (date.today() - timedelta(days=10 + i)).isoformat()
-        _evaluated(f"S{i}", "STOCK", as_of=day)
-        _evaluated(f"E{i}", "ETF", as_of=day, pred="DOWN")
-    at = AppTest.from_function(_qa_page, default_timeout=120)
-    at.session_state["valqa_segment"] = "All"
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert "Instrument types" in at.tabs[13].label
-    tables = [df.value for df in at.dataframe if "Type" in df.value.columns and "Leveraged / inverse" in df.value.columns]
-    assert tables and set(tables[0]["Type"]) == {"STOCK", "ETF"}

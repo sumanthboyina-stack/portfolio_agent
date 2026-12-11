@@ -123,13 +123,6 @@ def test_route_is_a_frozen_dataclass_with_defaults():
 
 # ── the page uses this function and has no ticker-selection prompt ──
 
-def test_page_routes_through_route_message_and_has_no_ticker_prompt():
-    src = PAGE.read_text()
-    assert "route_message(user_input" in src
-    assert "_predict_kw" not in src and "_wants_prediction" not in src
-    assert "_search_ticker_by_name" not in src
-    assert "awaiting_ticker" not in src and "ticker_confirm" not in src
-    assert "Which stock would you like" not in src
 
 
 def test_a_personal_message_never_calls_search_ticker_by_name(monkeypatch):

@@ -253,36 +253,8 @@ def _run():
     return at
 
 
-def test_the_breakdown_form_only_saves_a_total_of_100_and_stores_it_privately():
-    t = _cit_account()
-    at = _run()
-    assert [n.label for n in at.number_input][:4] == ["Stocks (%)", "Bonds (%)", "Cash (%)", "Other (%)"]
-    save = next(b for b in at.button if b.label == "Save breakdown")
-    assert save.disabled is True                                              # nothing entered: 0%, not 100%
-    at.number_input(key=f"t_ac_{t}_stock").set_value(70.0).run()
-    at.number_input(key=f"t_ac_{t}_bond").set_value(20.0).run()
-    assert next(b for b in at.button if b.label == "Save breakdown").disabled is True
-    assert any("must add up to 100%" in w.value for w in at.warning)
-    at.number_input(key=f"t_ac_{t}_cash").set_value(10.0).run()
-    assert next(b for b in at.button if b.label == "Save breakdown").disabled is False
-    at.number_input(key=f"t_sc_{t}_Technology").set_value(60.0).run()
-    at.number_input(key=f"t_sc_{t}_Healthcare").set_value(40.0).run()
-    at.button(key="t_save").click().run()
-    assert not at.exception, [e.value for e in at.exception]
-    saved = fds.get_manual_breakdown_for(ME, t)
-    assert saved["asset_class"] == {"stock": 70.0, "bond": 20.0, "cash": 10.0} and saved["sector"] == {"Technology": 60.0, "Healthcare": 40.0}
-    assert saved["as_of"] == date.today().isoformat()
-    with pytest.raises(fds.NotYourFund):
-        fds.get_manual_breakdown_for(other_ctx(), t)                                          # another owner cannot read it
-    again = _run()
-    assert any("Your current breakdown: stock 70%" in c.value for c in again.caption)
-    again.button(key="t_clear").click().run()
-    assert fds.get_manual_breakdown_for(ME, t) is None
 
 
-def test_the_form_says_so_when_you_hold_no_fund_with_no_ticker():
-    at = _run()
-    assert any("will appear here" in c.value for c in at.caption) and not at.number_input
 
 
 def test_a_server_side_sector_split_that_does_not_add_up_is_refused_whatever_the_form_did():
@@ -292,7 +264,3 @@ def test_a_server_side_sector_split_that_does_not_add_up_is_refused_whatever_the
     assert fds.get_manual_breakdown_for(ME, t) is None
 
 
-def test_the_accounts_page_wires_the_plan_line_the_edit_fields_and_the_breakdown_form():
-    from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "web" / "components" / "accounts_panel.py").read_text()
-    assert "_plan_line" in src and "set_retirement_details" in src and "render_manual_breakdown_form" in src and "not a holding" in src

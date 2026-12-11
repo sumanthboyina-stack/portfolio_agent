@@ -201,12 +201,19 @@ def screen_universe(
 
 
 def _stopped_trading(ticker: str) -> bool:
-    """True when Yahoo has no bars for *ticker* in the last ~2 weeks while it still has them for SPY (so it is not a Yahoo outage)."""
+    """
+    True when *ticker*'s last price bar is more than 4 days older than SPY's (or it has none): it has stopped trading.
+    Comparing with SPY rather than with today means a Yahoo outage, a holiday or a slow bar never delists anything.
+    """
     import yfinance as yf
     try:
-        if yf.Ticker("SPY").history(period="14d").empty:
+        spy = yf.Ticker("SPY").history(period="1mo")
+        if spy.empty:
             return False
-        return yf.Ticker(ticker).history(period="14d").empty
+        h = yf.Ticker(ticker).history(period="1mo")
+        if h.empty:
+            return True
+        return (spy.index[-1].date() - h.index[-1].date()).days > 4
     except Exception:
         return False
 

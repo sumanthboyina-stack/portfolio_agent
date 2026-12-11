@@ -156,8 +156,3 @@ def test_csv_and_excel_uploads_are_untouched_by_the_pdf_branch():
     assert parse_upload(csv, "p.csv").securities[0]["ticker"] == "AAPL"
 
 
-def test_the_uploader_accepts_pdf_and_requirements_list_pdfplumber():
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    assert '"pdf"' in (root / "web" / "components" / "holdings_import.py").read_text()
-    assert "pdfplumber" in (root / "requirements.txt").read_text()

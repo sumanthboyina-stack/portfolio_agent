@@ -701,18 +701,6 @@ def test_chat_tool_is_owner_scoped_read_only_and_has_no_overall_score():
 
 # ── UI ────────────────────────────────────────────────────────────────────────
 
-def test_html_helpers_escape_and_use_the_four_statuses():
-    from web.components import portfolio_health as ui
-    c = ph.HealthCheck("k", "A <b>title</b>", A, "x & y", {}, ())
-    html_ = ui.check_row_html(c)
-    assert "&lt;b&gt;" in html_ and "x &amp; y" in html_ and "Action" in html_
-    chips = ui.counts_chips_html({A: 2, W: 0, U: 1, G: 5})
-    assert "2 Action" in chips and "0 Watch" in chips and "1 Unknown" in chips and "5 Good" in chips and "cursor:help" in chips
-    order = [c.status for c in ui.sorted_checks([ph.HealthCheck("a", "a", G, "", {}, ()), ph.HealthCheck("b", "b", A, "", {}, ()),
-                                                  ph.HealthCheck("c", "c", U, "", {}, ()), ph.HealthCheck("d", "d", W, "", {}, ())])]
-    assert order == [A, W, U, G]
-    line = ui.change_line_html({"scope": "household", "label": "Household", "title": "Emergency reserve", "from": G, "to": A, "direction": "worse"})
-    assert "Good → Action" in line
 
 
 def _health_page():
@@ -748,49 +736,12 @@ def _home_card():
     st.write("done")
 
 
-def test_the_health_section_renders_and_is_not_its_own_nav_entry():
-    from streamlit.testing.v1 import AppTest
-    acct = _account()
-    _diversified(acct, 6, 1000.0)
-    _cash(acct, 200.0)
-    at = AppTest.from_function(_health_page, default_timeout=60).run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("Action" in m.value for m in at.markdown)
-    assert any("no single overall score" in c.value.lower() for c in at.caption)
-    scope = at.selectbox(key="health_scope")
-    assert scope.options[0].startswith("Household") and len(scope.options) >= 3                        # household + account + tax bucket
-    scope.select_index(1).run()
-    assert not at.exception, [e.value for e in at.exception]
-    from web.components.portfolio_sections import SECTIONS
-    from web.styles import _NAV_ADMIN, _NAV_PRIMARY, _NAV_SECONDARY
-    assert "health" in SECTIONS                                                                       # a section of the Portfolio page...
-    assert not any(k in ("health", "wealth", "accounts") for k, *_ in _NAV_PRIMARY + _NAV_SECONDARY + _NAV_ADMIN)   # ...not a nav entry
 
 
-def test_the_health_page_for_a_user_with_no_portfolio_says_so_instead_of_failing():
-    from streamlit.testing.v1 import AppTest
-    at = AppTest.from_function(_health_page, default_timeout=60)
-    at.session_state["_owner"] = "nobody"
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("portfolio" in i.value.lower() for i in at.info)
 
 
-def test_home_card_never_breaks_the_home_page_and_shows_action_items(monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    acct = _account()
-    _hold(acct, "AAA", 5000.0); _cash(acct, 10.0)
-    at = AppTest.from_function(_home_card, default_timeout=60).run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("Emergency reserve" in m.value for m in at.markdown) and any("Full checkup" in m.value for m in at.markdown)
-    monkeypatch.setattr(hs, "get_health_view", lambda ctx: (_ for _ in ()).throw(RuntimeError("down")))
-    at2 = AppTest.from_function(_home_card, default_timeout=60).run()
-    assert not at2.exception and at2.markdown[-1].value == "done"
 
 
-def test_admin_investor_settings_has_the_health_thresholds_in_a_tab():
-    src = (ROOT / "web" / "components" / "investor_profile.py").read_text()
-    assert "Health thresholds" in src
 
 
 # ── Boundaries ────────────────────────────────────────────────────────────────

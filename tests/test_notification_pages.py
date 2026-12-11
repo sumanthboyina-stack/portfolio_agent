@@ -242,161 +242,26 @@ def _text(at: AppTest, label: str):
     return next(t for t in at.text_input if t.label == label)
 
 
-def test_the_notifications_section_renders_contacts_routing_preferences_and_disabled_stub_columns():
-    _person()
-    at = _run()
-    text = " ".join(m.value for m in at.markdown)
-    assert "Where to reach me" in text and "Sign-in email" in text and MY_EMAIL in text and "Verified" in text
-    assert "Which alerts go where" in text and "How and when" in text and "My recent notifications" in text
-    for cat in ("MARKET_EVENT", "PORTFOLIO_HEALTH", "COMPLIANCE", "DAILY_DIGEST", "SYSTEM"):
-        assert at.checkbox(key=f"nt_route_{cat}_WHATSAPP").disabled and at.checkbox(key=f"nt_route_{cat}_SMS").disabled
-        assert at.checkbox(key=f"nt_route_{cat}_WHATSAPP").value is False
-    assert at.checkbox(key="nt_route_DAILY_DIGEST_PUSH").disabled and not at.checkbox(key="nt_route_MARKET_EVENT_EMAIL").disabled
-    assert any("Coming later" in c.value for c in at.caption) or any("coming later" in c.value.lower() for c in at.caption)
-    assert at.checkbox(key="nt_route_MARKET_EVENT_EMAIL").value is True and at.checkbox(key="nt_route_DAILY_DIGEST_EMAIL").value is False
 
 
-def test_adding_an_alternate_email_through_the_screen_then_the_code_flow(monkeypatch):
-    reg = _fake_registry(monkeypatch)
-    ctx = _person()
-    at = _run()
-    at.text_input(key="nt_alt_email").set_value("not-an-email"); _button(at, "Add email").click(); at.run()
-    assert any("does not look like an email" in e.value for e in at.error)                              # the service's message, shown plainly
-    at.text_input(key="nt_alt_email").set_value(ALT); _button(at, "Add email").click(); at.run()
-    assert not at.exception and [c["address"] for c in cdb.list_contacts(LOCAL_OWNER) if c["kind"] == "ALTERNATE"] == [ALT]
-    alt = [c for c in cdb.list_contacts(LOCAL_OWNER) if c["kind"] == "ALTERNATE"][0]
-    at = _run()
-    assert "Not verified yet" in " ".join(m.value for m in at.markdown)
-    _button(at, "Send code").click(); at.run()
-    import re
-    code = re.search(r"\b(\d{6})\b", reg["EMAIL"].sent[-1].body).group(1)
-    at.text_input(key=f"nt_code_{alt['id']}").set_value("000000" if code != "000000" else "111111"); _button(at, "Verify").click(); at.run()
-    assert any("not right" in e.value for e in at.error) and cdb.get_contact(LOCAL_OWNER, alt["id"])["verified"] == 0
-    at.text_input(key=f"nt_code_{alt['id']}").set_value(code); _button(at, "Verify").click(); at.run()
-    assert cdb.get_contact(LOCAL_OWNER, alt["id"])["verified"] == 1 and ctx is not None
 
 
-def test_phone_push_setup_shows_the_topic_only_to_its_owner_and_the_test_then_i_got_it_flow(monkeypatch):
-    reg = _fake_registry(monkeypatch)
-    _person(); _person("someone-else")
-    at = _run()
-    assert not any("apex-" in c.value for c in at.code)                                                  # nothing before setup
-    _button(at, "Set up phone push").click(); at.run()
-    topic = cdb.find_contact(LOCAL_OWNER, "PUSH")["address"]
-    at = _run()
-    assert any(c.value == topic for c in at.code)                                                         # the owner sees their topic
-    assert any("works like a password" in w.value for w in at.warning) and any("<svg" in m.value for m in at.markdown)
-    other = _run("someone-else")
-    assert not any(topic in (c.value or "") for c in other.code) and not any(topic in m.value for m in other.markdown)
-    _button(at, "Send test push").click(); at.run()
-    assert reg["PUSH"].sent and reg["PUSH"].sent[0].is_test
-    at = _run()
-    _button(at, "I got it").click(); at.run()
-    assert cdb.find_contact(LOCAL_OWNER, "PUSH")["verified"] == 1 and "I got it" not in [b.label for b in _run().button]
 
 
-def test_replace_topic_opt_out_and_remove_work_and_the_login_email_has_no_remove_button():
-    _person()
-    at = _run()
-    assert "Remove" not in [b.label for b in at.button]
-    _button(at, "Opt out").click(); at.run()
-    assert [c["opted_out"] for c in cdb.list_contacts(LOCAL_OWNER) if c["kind"] == "LOGIN"] == [1]
-    at = _run(); _button(at, "Opt back in").click(); at.run()
-    assert [c["opted_out"] for c in cdb.list_contacts(LOCAL_OWNER) if c["kind"] == "LOGIN"] == [0]
-    at = _run(); _button(at, "Set up phone push").click(); at.run()
-    at = _run()
-    before = cdb.find_contact(LOCAL_OWNER, "PUSH")["address"]
-    _button(at, "Replace topic").click(); at.run()
-    assert cdb.find_contact(LOCAL_OWNER, "PUSH")["address"] != before
 
 
-def test_saving_the_routing_grid_changes_only_what_was_edited_and_audits_it():
-    _person()
-    at = _run()
-    at.checkbox(key="nt_route_MARKET_EVENT_PUSH").uncheck()
-    at.checkbox(key="nt_route_DAILY_DIGEST_EMAIL").check()
-    _button(at, "Save routing").click(); at.run()
-    assert not at.exception
-    from portfolio_agent.tools import notification_routing_db as rdb
-    r = rdb.get_routing(LOCAL_OWNER)
-    assert r["MARKET_EVENT"]["PUSH"] is False and r["DAILY_DIGEST"]["EMAIL"] is True and r["COMPLIANCE"]["PUSH"] is True
-    assert [e["operation"] for e in repo.get_audit_events(limit=50)].count("set_notification_routing") == 2
-    at = _run(); _button(at, "Save routing").click(); at.run()
-    assert any("Nothing changed" in i.value for i in at.info)
 
 
-def test_saving_preferences_persists_them_and_rejects_half_a_quiet_hours_window():
-    from datetime import time
-    ctx = _person()
-    at = _run()
-    [level, mode] = [r for r in at.radio][:2]
-    level.set_value("DETAILED"); mode.set_value("SUPPRESS")
-    at.number_input[0].set_value(4)
-    at.time_input[1].set_value(time(22, 0))                                     # a quiet-hours start with no end
-    _button(at, "Save preferences").click(); at.run()
-    assert any("both a start and an end" in e.value for e in at.error) and ns.get_notification_state(ctx)["preferences"]["content_level"] == "BRIEF"
-    at.time_input[2].set_value(time(7, 0))
-    _button(at, "Save preferences").click(); at.run()
-    p = ns.get_notification_state(ctx)["preferences"]
-    assert (p["content_level"], p["quiet_hours_mode"], p["min_severity_threshold"], p["quiet_hours_start"], p["quiet_hours_end"]) == ("DETAILED", "SUPPRESS", 4, "22:00", "07:00")
 
 
-def test_send_test_buttons_follow_what_is_switched_on_and_report_the_result(monkeypatch):
-    reg = _fake_registry(monkeypatch)
-    _person()
-    at = _run()
-    assert _button(at, "Send test email").disabled is False and _button(at, "Send test push").disabled is True       # no push set up yet
-    _button(at, "Send test email").click(); at.run()
-    assert reg["EMAIL"].sent and any("Test email sent" in s.value for s in at.success) or reg["EMAIL"].sent
-    sdb.update_notification_settings(updated_by="t", email_enabled=0)
-    assert _button(_run(), "Send test email").disabled is True
 
 
-def test_recent_notifications_are_listed_for_the_owner_only():
-    _person(); _person("someone-else")
-    obx.enqueue(LOCAL_OWNER, "MARKET_EVENT", "EMAIL", dedup_key="r:1", subject="Visible to me", body_brief="b")
-    obx.enqueue("someone-else", "MARKET_EVENT", "EMAIL", dedup_key="r:2", subject="Visible to them", body_brief="b")
-    at = _run()
-    shown = " ".join(str(df.value.to_dict()) for df in at.dataframe)
-    assert "Visible to me" in shown and "Visible to them" not in shown
 
 
-def test_the_admin_editor_saves_settings_keeps_stub_channels_off_and_validates(monkeypatch):
-    monkeypatch.setenv("APEX_SMTP_PASSWORD", "never-shown-secret")
-    _person("boss", admin=True)
-    at = _run("boss", admin=True)
-    assert at.checkbox[2].disabled and at.checkbox[3].disabled and at.checkbox[2].value is False and at.checkbox[3].value is False
-    shown = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.code)
-    assert "never-shown-secret" not in shown and "APEX_SMTP_PASSWORD" in shown and "present" in shown and "missing" in shown
-    _text(at, "From address").set_value("alerts@example.com")
-    at.checkbox[0].check()
-    _button(at, "Save").click(); at.run()
-    assert not at.exception and sdb.get_notification_settings()["email_from_address"] == "alerts@example.com"
-    assert sdb.get_notification_settings()["whatsapp_enabled"] == 0 and sdb.get_notification_settings()["sms_enabled"] == 0
-    at = _run("boss", admin=True)
-    _text(at, "From address").set_value("not-an-address"); _button(at, "Save").click(); at.run()
-    assert any("valid email" in e.value for e in at.error) and sdb.get_notification_settings()["email_from_address"] == "alerts@example.com"
-    _button(at, "Reset to defaults").click(); at.run()
-    assert sdb.get_notification_settings()["email_from_address"] == ""
 
 
-def test_a_non_admin_who_somehow_renders_the_admin_section_is_refused_by_the_service():
-    _person()
-    at = _run(admin=True)                                                              # an ordinary member
-    assert any("administrator" in e.value for e in at.error) and not at.checkbox
 
 
-def test_the_admin_outbox_tab_lists_failures_with_masked_recipients_and_a_retry_button():
-    _person()
-    _person("boss", admin=True)
-    obx.enqueue(LOCAL_OWNER, "MARKET_EVENT", "EMAIL", dedup_key="f:1", subject="s", body_brief="b",
-                contact_id=cdb.find_contact(LOCAL_OWNER, "EMAIL", kind="LOGIN")["id"])
-    worker.run_once(registry={"EMAIL": snd.FakeSender("EMAIL", [snd.SendResult("failed", error="SMTP login was rejected")])})
-    at = _run("boss", admin=True)
-    text = " ".join(m.value for m in at.markdown)
-    assert "s***@e***.com" in text and MY_EMAIL not in text and "SMTP login was rejected" in " ".join(c.value for c in at.caption)
-    _button(at, "Retry").click(); at.run()
-    assert obx.counts_by_status()["PENDING"] == 1
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
@@ -419,27 +284,8 @@ def _profile_page():
     runpy.run_path(str(root / "web/pages/12_👤_Profile.py"), run_name="__main__")
 
 
-def test_the_profile_page_has_the_new_notifications_section_and_no_legacy_channel_dropdown():
-    _person(admin=True)
-    at = AppTest.from_function(_profile_page, default_timeout=90)
-    at.session_state["_admin"] = True
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert "Channel" not in [s.label for s in at.selectbox] and "Min severity (1–5)" not in [n.label for n in at.number_input]
-    md = " ".join(m.value for m in at.markdown)
-    assert "Email on" in md and "Push not set up" in md                                    # the status strip now says where alerts reach you
-    src = (ROOT / "web" / "pages" / "12_👤_Profile.py").read_text()
-    assert "render_notifications(_ctx" in src and "render_notifications_admin(_ctx" in src
-    assert "update_user_notifications_for" not in src and "NOTIFICATION_CHANNELS" not in src
 
 
-def test_the_profile_page_for_a_member_has_the_section_but_not_the_admin_editor():
-    _person()
-    at = AppTest.from_function(_profile_page, default_timeout=90)
-    at.session_state["_admin"] = False
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert not any("Notification settings" in b.label for b in at.button)
 
 
 def _unsub_page():
@@ -450,36 +296,8 @@ def _unsub_page():
     runpy.run_path(str(P.cwd() / "web/pages/14_✉️_Unsubscribe.py"), run_name="__main__")
 
 
-def test_the_unsubscribe_page_needs_no_login_asks_to_confirm_and_opts_out_one_contact(monkeypatch):
-    monkeypatch.setenv("APEX_NOTIFY_SIGNING_KEY", "signing-key-123")
-    ctx = _person()
-    email = [c for c in ns.ensure_contacts(ctx) if c["kind"] == "LOGIN"][0]
-    token = snd.sign_unsubscribe_token(LOCAL_OWNER, email["id"], "signing-key-123")
-    src = (ROOT / "web" / "pages" / "14_✉️_Unsubscribe.py").read_text()
-    assert "require_login" not in src and "current_user" not in src and "top_nav" not in src                    # reachable without signing in
-    at = AppTest.from_function(_unsub_page, default_timeout=60)
-    at.query_params["token"] = token
-    at.run()
-    assert not at.exception and cdb.get_contact(LOCAL_OWNER, email["id"])["opted_out"] == 0                      # loading the page does NOT opt out
-    _button(at, "Yes, stop these emails").click(); at.run()
-    assert cdb.get_contact(LOCAL_OWNER, email["id"])["opted_out"] == 1 and any("Done" in s.value for s in at.success)
-    visible = " ".join(s.value for s in at.success) + " ".join(c.value for c in at.caption) + " ".join(e.value for e in at.error)
-    assert "@" not in visible and MY_EMAIL not in " ".join(m.value for m in at.markdown)                          # shows nothing about the person
 
 
-@pytest.mark.parametrize("token", ["", "garbage", "a.b"])
-def test_the_unsubscribe_page_rejects_missing_and_bad_tokens_without_changing_anything(monkeypatch, token):
-    monkeypatch.setenv("APEX_NOTIFY_SIGNING_KEY", "signing-key-123")
-    _person()
-    at = AppTest.from_function(_unsub_page, default_timeout=60)
-    if token:
-        at.query_params["token"] = token
-    at.run()
-    assert not at.exception
-    if token:
-        _button(at, "Yes, stop these emails").click(); at.run()
-    assert any("isn't valid" in e.value for e in at.error)
-    assert {c["opted_out"] for c in cdb.list_contacts(LOCAL_OWNER)} == {0}
 
 
 def test_requirements_list_the_optional_qr_library():

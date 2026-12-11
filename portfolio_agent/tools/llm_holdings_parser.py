@@ -275,14 +275,16 @@ def parse_holdings_with_llm(content: bytes, filename: str = "") -> list[dict]:
                   event_type="info")
         return []
 
-    text = (text or "").strip()
+    # Privacy boundary: the model is a third party. Strip SSNs, emails, phones, addresses, DOBs, labelled names and full account numbers
+    # (kept as ****1234) BEFORE anything is sent, and never send the file name (people name files after themselves).
+    text = _pdf.redact((text or "").strip()).strip()
     if not text:
         return []
     if len(text) > MAX_PROMPT_CHARS:
         text = text[:MAX_PROMPT_CHARS] + "\n... [truncated]"
 
     try:
-        response = _call_llm(_build_prompt(text, filename))
+        response = _call_llm(_build_prompt(text, ""))
     except Exception as exc:
         _log.info(f"  [llm_holdings] LLM call failed: {str(exc)[:200]}", event_type="info")
         return []

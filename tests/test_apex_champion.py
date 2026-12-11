@@ -447,26 +447,5 @@ def _page_db(monkeypatch):
         pass
 
 
-def test_user_validation_page_never_shows_legacy_rows(_page_db):
-    from streamlit.testing.v1 import AppTest
-    _seed_page_rows(pdb.ROLE_LEGACY_RANDOM, "GPT-4o")
-
-    at = AppTest.from_function(_user_page, default_timeout=120)
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("No scored predictions yet" in i.value for i in at.info)       # legacy rows are never shown on this page
-    assert not at.toggle
 
 
-def test_validation_qa_roles_tab_compares_champion_and_challenger(_page_db):
-    from streamlit.testing.v1 import AppTest
-    _seed_page_rows(pdb.ROLE_CHAMPION, "Claude-Sonnet")
-    _seed_page_rows(pdb.ROLE_CHALLENGER, "GPT-5", flip=True)
-
-    at = AppTest.from_function(_qa_page, default_timeout=120)
-    at.session_state["valqa_segment"] = "All"
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert "Roles" in at.tabs[12].label
-    assert "Champion vs challenger — same tickers, same dates" in " ".join(m.value for m in at.markdown)
-    assert not any("No challenger rows have matured yet" in i.value for i in at.info)

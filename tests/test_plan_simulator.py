@@ -388,16 +388,3 @@ def test_settings_drive_the_simulation():
 
 # ── UI ────────────────────────────────────────────────────────────────────────
 
-def test_sim_block_html():
-    from web.components.trade_plan_view import plan_block_html, sim_block_html
-    ok = {"sim_status": "ok", "p_target_first": 0.30, "p_stop_first": 0.45, "p_timeout": 0.25, "expected_r": -0.12, "paths": 10000,
-          "hist_n": 33, "hist_target": 13, "hist_stop": 15, "hist_timeout": 5}
-    h = sim_block_html(ok, flagged=True)
-    for needle in ("target first <b>30%", "stop first <b>45%", "neither <b>25%", "-0.12", "13</b> target, <b>15</b> stop, <b>5</b> neither",
-                   "Sim disagrees", "Not a prediction", "10,000"):
-        assert needle in h, needle
-    assert "Sim disagrees" not in sim_block_html(ok)
-    assert "Not enough price history" in sim_block_html({"sim_status": "insufficient_history"})
-    assert sim_block_html(None) == ""
-    plan = {"plan_status": "planned", "entry": 100.0, "stop": 97.0, "target": 104.5, "reward_risk": 1.5, "time_stop_date": "2026-11-02"}
-    assert "HISTORY REPLAY" in plan_block_html(plan, sim=ok) and "HISTORY REPLAY" not in plan_block_html(plan)

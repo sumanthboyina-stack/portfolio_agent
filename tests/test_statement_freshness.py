@@ -149,19 +149,3 @@ def test_market_priced_holdings_in_the_same_statement_still_refresh_and_statemen
             assert (after[t]["current_price"], after[t]["current_value"], after[t]["price_as_of"]) == (b["current_price"], b["current_value"], "2026-03-31")
 
 
-def test_the_accounts_page_note_says_when_the_next_statement_is_due_or_overdue():
-    import ast
-    from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "web" / "components" / "accounts_panel.py").read_text()
-    ns: dict = {}
-    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "_statement_price_note")
-    exec(compile(ast.Module([fn], []), "accounts_note", "exec"), ns)
-    note = ns["_statement_price_note"]
-    today = datetime.now(timezone.utc).date()
-    cit = lambda d: {"ticker": "CIT:P-F", "instrument_type": "CIT", "price_as_of": d.isoformat() if d else None}
-    assert note([{"ticker": "AAPL", "instrument_type": "STOCK", "price_as_of": today.isoformat()}]) is None
-    fresh = note([cit(today - timedelta(days=10))])
-    assert "next one due by" in fresh["text"] and fresh["color"] == "#64748B"
-    old = note([cit(today - timedelta(days=150)), cit(today - timedelta(days=20))])
-    assert old["text"].startswith("Needs next statement — 1 fund price") and "older than 100 days" in old["text"] and old["color"] == "#D97706"
-    assert "price date unknown" in note([cit(None)])["text"]

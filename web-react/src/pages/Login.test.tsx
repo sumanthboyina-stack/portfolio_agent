@@ -100,3 +100,13 @@ describe('accessRequestSchema', () => {
     expect(accessRequestSchema.safeParse({ name: 'x', email: 'a@b.co' }).success).toBe(true);
   });
 });
+
+describe('data-handling disclosure', () => {
+  it('is shown on the sign-in page, before any account exists, and names the third-party AI providers', async () => {
+    setup();
+    const box = await screen.findByTestId('data-handling');
+    expect(box.textContent).toMatch(/third-party AI model providers/);
+    expect(box.textContent).toMatch(/administrator/);
+    expect(box.textContent).toMatch(/full account numbers/);
+  });
+});

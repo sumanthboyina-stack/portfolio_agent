@@ -10,7 +10,7 @@
 import { ApiError, parseProblem } from './errors';
 
 export const API_BASE = '/api/v1';
-const CSRF_COOKIE = '__Host-csrf';
+const CSRF_COOKIES = ['__Host-csrf', 'csrf']; // 'csrf' only when the API runs in plain-http localhost dev mode (Safari)
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export interface RequestOptions {
@@ -38,8 +38,11 @@ export function setUnauthorizedHandler(fn: () => void): void {
 }
 
 export function readCsrfCookie(): string | undefined {
-  const hit = document.cookie.split('; ').find((c) => c.startsWith(`${CSRF_COOKIE}=`));
-  return hit ? decodeURIComponent(hit.slice(CSRF_COOKIE.length + 1)) : undefined;
+  for (const name of CSRF_COOKIES) {
+    const hit = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`));
+    if (hit) return decodeURIComponent(hit.slice(name.length + 1));
+  }
+  return undefined;
 }
 
 function url(path: string, query?: RequestOptions['query']): string {

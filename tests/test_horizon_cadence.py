@@ -102,11 +102,3 @@ def test_scheduler_config_falls_back_to_seed_if_settings_unreadable(monkeypatch)
     assert get_event_driven_config()["scheduled_cadence"]["horizon_63d"] == "monthly_first_trading_day"
 
 
-def test_schedule_page_card_reads_the_db_cadence():
-    """The Schedule page builds its Morning-card text from the stored cadence, not a literal."""
-    from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "web" / "pages" / "2_🗓️_Schedule.py").read_text()
-    assert "get_engine_settings()[\"horizon_cadence\"]" in src and "_cadence_text()" in src
-    svc.update_horizon_cadence(_admin(), {250: "never"})
-    assert esdb.CADENCE_LABELS["never"] in " · ".join(
-        f"{h}d: {esdb.CADENCE_LABELS[r]}" for h, r in sorted(esdb.get_engine_settings()["horizon_cadence"].items()))

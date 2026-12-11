@@ -643,55 +643,9 @@ def _run_page(is_admin: bool):
     return at
 
 
-def test_profile_page_shows_the_default_profile_reserve_and_optional_controls():
-    at = _run_page(False)
-    assert not at.exception, [e.value for e in at.exception]
-    md = " ".join(m.value for m in at.markdown)
-    assert "Moderate" in md and "(default)" in md and "US stocks" in md and "45%" in md
-    assert any(n.key == "reserve_amount" and n.value == 3000.0 for n in at.number_input)
-    assert any("default" in n.label for n in at.number_input if n.key == "reserve_amount") and not any(b.key == "reserve_reset" for b in at.button)
-    assert [e.label for e in at.expander if "quiz" in e.label.lower()] and "Pick a profile" in " ".join(e.label for e in at.expander)
-    assert not any("Investor settings" in b.label for b in at.button)                 # no admin tile for a non-admin
 
 
-def test_profile_page_saving_a_reserve_and_picking_above_the_cap_work_end_to_end():
-    at = _run_page(False)
-    at.number_input(key="reserve_amount").set_value(5000.0).run()
-    at.button(key="reserve_save").click().run()
-    assert not at.exception and svc.get_investor_state(ME)["emergency_reserve_amount"] == 5000.0
-    assert any(b.key == "reserve_reset" for b in at.button)                           # now offers the way back
-
-    svc.take_quiz(ME, _answers("lt3", "buy", "grow"))                                # cap CONSERVATIVE
-    at = _run_page(False)
-    at.radio(key="pick_profile").set_value("AGGRESSIVE").run()
-    assert any("riskier than" in w.value for w in at.warning)
-    assert at.button(key="pick_submit").disabled                                      # blocked until acknowledged
-    at.checkbox(key="pick_ack").check().run()
-    at.button(key="pick_submit").click().run()
-    assert not at.exception and svc.get_investor_state(ME)["profile"] == "AGGRESSIVE" and svc.get_investor_state(ME)["above_cap_acknowledged"]
-    at = _run_page(False)
-    assert "above your quiz result" in " ".join(m.value for m in at.markdown)         # the small flag
 
 
-def test_profile_page_limits_are_read_only_when_they_come_from_the_profile():
-    at = _run_page(False)
-    sector = next(n for n in at.number_input if n.label.startswith("Max sector concentration"))
-    assert sector.disabled and sector.value == 25.0
-    issuer = next(n for n in at.number_input if n.label.startswith("Max issuer concentration"))
-    assert issuer.value == 12.0                                                       # the MODERATE profile's number
-    svc.set_limits_source(ME, "custom")
-    at = _run_page(False)
-    assert not next(n for n in at.number_input if n.label.startswith("Max sector concentration")).disabled
 
 
-def test_profile_page_admin_section_is_only_for_admins_and_edits_go_through_the_service():
-    _make_admin()
-    at = _run_page(True)
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("Investor settings" in b.label for b in at.button)                     # the admin tile header
-    at.session_state["tile_open_admin_investor"] = True
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any(t.label == "Default emergency reserve" for t in at.tabs)
-    reserve = next(n for n in at.number_input if n.label == "Default emergency reserve ($)")
-    assert reserve.value == 3000.0

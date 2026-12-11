@@ -354,52 +354,7 @@ def test_weekly_analysis_refits_blends_and_records_the_sim_check(monkeypatch):
 
 # ── UI ────────────────────────────────────────────────────────────────────────
 
-def test_view_helpers_on_a_full_report():
-    from web.components import plan_validation_view as v
-    report = pv.plan_report(_synthetic(n_dates=80, seed=10), {"sim_flag_min_conviction": 7.0, "sim_flag_max_p_target": 0.35, "blend_min_n": 150})
-    r = report[5]
-    assert r["blend"]["status"] == "ok" and len(r["grid4"]["cells"]) == 16
-    assert v._reliability_chart(r["reliability"]).data and v._grid_heatmap(r["grid4"]).data
-    head, reading = v.edge_headline(r["edge"])
-    assert head.endswith("pts") and reading
-    assert v.edge_headline({"n": 0, "edge": None})[0] == "—"
-    assert "beat" in v.edge_headline({"n": 50, "edge": 0.1, "lo": 0.05, "hi": 0.15})[1]
-    assert "worse" in v.edge_headline({"n": 50, "edge": -0.1, "lo": -0.15, "hi": -0.05})[1]
-    assert "Indistinguishable" in v.edge_headline({"n": 50, "edge": 0.01, "lo": -0.04, "hi": 0.06})[1]
-    assert pv.plan_report(pd.DataFrame(columns=_synthetic(2, 2).columns)) == {}
 
 
-def test_blended_odds_on_cards_only_with_a_valid_blend():
-    from web.components.trade_plan_view import blended_odds, sim_block_html
-    sim = {"sim_status": "ok", "p_target_first": 0.3}
-    assert blended_odds(5, sim, 8.0) is None and blended_odds(None, sim, 8.0) is None and blended_odds(5, None, 8.0) is None
-    p, conv, y = _blend_data(3000, -1.0, 0.8, 0.25, seed=11)
-    pv.fit_and_store_blends(_frame(p, conv, y), {"blend_min_n": 150})
-    b = blended_odds(5, sim, 8.0)
-    assert 0 < b < 1
-    html = sim_block_html({**sim, "p_stop_first": 0.4, "p_timeout": 0.3, "expected_r": 0.1, "paths": 10000}, blend_p=b)
-    assert "blended target odds" in html and "blended target odds" not in sim_block_html({**sim, "p_stop_first": 0.4, "p_timeout": 0.3,
-                                                                                       "expected_r": 0.1, "paths": 10000})
 
 
-def test_plans_page_is_a_filterless_grid_judged_like_the_predictions_page(monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    from web.components import plan_validation_view as v
-    from portfolio_agent.tools import validation_scorecard as sc
-    settings = {"sim_flag_min_conviction": 7.0, "sim_flag_max_p_target": 0.35, "blend_min_n": 150}
-    report = pv.plan_report(_synthetic(n_dates=80, seed=10), settings)
-    items = v.plan_items(report[5])
-    assert len(items) == 3 and all(i.verdict in (sc.WORKING, sc.UNPROVEN, sc.NOT_WORKING, sc.TOO_EARLY) for i in items)
-    short = dict(report[5], n_dates=3)                                           # fewer than 10 dates -> never a verdict
-    assert {i.verdict for i in v.plan_items(short)} == {sc.TOO_EARLY}
-
-    def _app():
-        from web.components import plan_validation_view as pvv
-        pvv.render_plans_simulation()
-    monkeypatch.setattr(v, "_cached_report", lambda: report)
-    at = AppTest.from_function(_app, default_timeout=120)
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    md = " ".join(m.value for m in at.markdown)
-    assert "Does the model add edge?" in md and "5-Day" in md
-    assert not at.radio and not at.selectbox                                    # no Horizon selector

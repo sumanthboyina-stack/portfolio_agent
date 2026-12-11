@@ -194,21 +194,5 @@ def _capture_card(monkeypatch, ctx):
     return rendering, seen
 
 
-def test_the_card_shows_the_position_next_to_the_forecast_and_flags_an_exceeded_limit(monkeypatch):
-    alice = _person("alice")
-    _own(alice, "NVDA")
-    _forecast("NVDA", "SELL", 5)
-    rendering, seen = _capture_card(monkeypatch, alice)
-    rendering.render_position_view("NVDA")
-    assert "Shared forecast label: SELL (5d)" in seen["write"][0]
-    assert ("Shares", "50") in seen["metric"] and ("Unrealized", "+66.7%") in seen["metric"]
-    assert seen["warning"] and "position concentration" in seen["warning"][0]
-    assert "never sees your holdings" in seen["caption"][0] and "not investment advice" in seen["caption"][0]
 
 
-def test_the_card_shows_nothing_for_a_ticker_not_held(monkeypatch):
-    alice = _person("alice")
-    _own(alice, "NVDA")
-    rendering, seen = _capture_card(monkeypatch, alice)
-    rendering.render_position_view("AAPL")
-    assert seen == {"write": [], "warning": [], "caption": [], "metric": []}

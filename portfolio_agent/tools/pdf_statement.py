@@ -178,6 +178,8 @@ _CITY_STATE_ZIP = re.compile(r"\b[A-Z][A-Za-z.'’ -]{1,28},?\s+(?:[A-Z]{2})\s+\
 _ACCOUNT_LABELLED = re.compile(r"(?i)\b(account|acct|participant|plan|contract|policy)\s*(?:number|no\.?|num\.?|id|#)\s*[:#]?\s*"
                                r"((?=[A-Z0-9*•-]{5,26}(?![A-Z0-9*•-]))(?=[A-Z0-9*•-]*\d{3})[A-Z0-9*•-]+)")
 _LONG_DIGITS = re.compile(r"(?<![\d$.,\w])(?:\d[ -]?){7,16}\d(?![\d]|[.,]\d)")
+# Letter-prefixed account ids as brokers print them in a table cell (Z12345678, X123456789): 1-3 letters then 6+ digits, no other context.
+_LETTER_ACCOUNT = re.compile(r"(?<![\w.$-])[A-Za-z]{1,3}\d{6,14}(?![\w])")
 _NAME_WORD = r"[A-Z][A-Za-z.'’-]*"
 _NAME_LABELLED = re.compile(rf"(?im)^(\s*(?:prepared for|participant(?: name)?|account holder|statement for|owner|name)\s*[:\-]?[ \t]*(?:\n[ \t]*)?)(?!plan\b)"
                             rf"({_NAME_WORD}(?: {_NAME_WORD}){{0,3}})[ \t]*$")
@@ -222,6 +224,7 @@ def redact(text: str) -> str:
     t = _CITY_STATE_ZIP.sub("[ADDRESS]", t)
     t = _PHONE.sub("[PHONE]", t)
     t = _LONG_DIGITS.sub(lambda m: m.group(0) if _DATE_COMPACT.match(re.sub(r"\D", "", m.group(0))) else _mask_digits(m.group(0)), t)
+    t = _LETTER_ACCOUNT.sub(lambda m: _mask_digits(m.group(0)), t)
     t = _NAME_LABELLED.sub(lambda m: f"{m.group(1)}[NAME]", t)
     return t
 

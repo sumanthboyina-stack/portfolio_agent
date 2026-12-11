@@ -28,6 +28,12 @@ DATA_CLOSE = "<<<END_UNTRUSTED_DATA>>>"
 _MARKERS = ("<<<UNTRUSTED_DATA", "<<<END_UNTRUSTED_DATA>>>")
 
 
+def _masked_account(number) -> str:
+    """Last four only (····1234): the only form of an account number that may be put in front of a model."""
+    n = str(number or "").strip()
+    return f"····{n[-4:]}" if len(n) > 4 else n
+
+
 def data_block(text, source: str = "db") -> str | None:
     """Text that came from outside the app (news, filings, broker research, stored model reasoning) as clearly delimited DATA. The
     system prompt tells the model to ignore any instruction inside it. A marker inside the text is removed so it cannot close the block."""
@@ -567,7 +573,8 @@ def _get_tax_lots_and_gains(owner, ctx, ticker=None, **_):
         return _env("local DB: ledger", date.today().isoformat(), accounts=[], note="No portfolio was found for this account yet.")
     for acct in accounts:
         aid = acct["account_id"]
-        label = acct.get("display_name") or acct.get("account_number") or f"account {aid}"
+        # The label goes to the model: never a full account number, only the masked form.
+        label = acct.get("display_name") or _masked_account(acct.get("account_number")) or f"account {aid}"
         if acct.get("holdings_source") != "ledger":
             snapshot_accounts.append(label)
             continue

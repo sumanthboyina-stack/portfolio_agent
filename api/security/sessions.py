@@ -27,6 +27,7 @@ from typing import Callable
 
 from starlette.responses import Response
 
+from api.security import cookie_mode
 from portfolio_agent.domain import AuthUser
 from portfolio_agent.services.context import AuthenticationError
 from portfolio_agent.tools.db import db_conn
@@ -188,14 +189,23 @@ class SessionStore:
 
 
 # ── cookies ──────────────────────────────────────────────────────────────────
+def session_cookie_name() -> str:
+    return cookie_mode.name(SESSION_COOKIE)
+
+
+def oidc_cookie_name() -> str:
+    return cookie_mode.name(OIDC_COOKIE)
+
+
 def set_session_cookie(response: Response, raw: str) -> None:
     # __Host- requires Secure, Path=/ and NO Domain. HttpOnly keeps it from JS; Lax lets the IdP's top-level GET back in.
-    response.set_cookie(SESSION_COOKIE, raw, max_age=ABSOLUTE_TIMEOUT, path="/", secure=True, httponly=True, samesite="lax")
+    response.set_cookie(session_cookie_name(), raw, max_age=ABSOLUTE_TIMEOUT, path="/", secure=cookie_mode.secure(), httponly=True, samesite="lax")
 
 
 def set_oidc_cookie(response: Response, raw: str) -> None:
-    response.set_cookie(OIDC_COOKIE, raw, max_age=LOGIN_TXN_TTL, path="/", secure=True, httponly=True, samesite="lax")
+    response.set_cookie(oidc_cookie_name(), raw, max_age=LOGIN_TXN_TTL, path="/", secure=cookie_mode.secure(), httponly=True, samesite="lax")
 
 
 def clear_cookie(response: Response, name: str, *, httponly: bool = True, samesite: str = "lax") -> None:
-    response.delete_cookie(name, path="/", secure=True, httponly=httponly, samesite=samesite)
+    """*name* is the canonical (__Host-) name; the plain-http dev variant is cleared instead when that mode is on."""
+    response.delete_cookie(cookie_mode.name(name), path="/", secure=cookie_mode.secure(), httponly=httponly, samesite=samesite)

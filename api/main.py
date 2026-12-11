@@ -29,6 +29,7 @@ from api.security.body_limit import BodyLimitMiddleware
 from api.security.csrf import CsrfMiddleware
 from api.security.headers import SecurityHeadersMiddleware
 from api.security.logging_filter import configure_logging
+from api.security import cookie_mode
 from api.security.oidc import OidcClient
 from api.security.rate_limit import build_limiter, register_rate_limit_handler
 from api.security.request_id import RequestIdMiddleware
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None, *, oidc_transport: httpx.BaseTr
     # CSRF tokens are signed with SESSION_SECRET. Outside prod a missing secret gets an ephemeral one (tokens die on restart).
     csrf_secret = settings.session_secret.get_secret_value().encode() if settings.session_secret else secrets.token_bytes(32)
     docs = settings.docs_enabled
+    cookie_mode.configure(env=settings.env, redirect_uri=settings.auth_redirect_uri)   # plain-http localhost dev only (Safari)
     docs_url, redoc_url, openapi_url = f"{API_PREFIX}/docs", f"{API_PREFIX}/redoc", f"{API_PREFIX}/openapi.json"
 
     @asynccontextmanager

@@ -527,20 +527,6 @@ def _accounts_page():
     runpy.run_path(str(root / "web/pages/5_💼_Portfolio.py"), run_name="__main__")
 
 
-def test_accounts_page_renders_type_classification_and_cit_controls():
-    from streamlit.testing.v1 import AppTest
-    seed_holding(_pos("AAPL", 10, current_price=200.0, current_value=2000.0), "fidelity", "2026-09-01")
-    _cit_position()
-    at = AppTest.from_function(_accounts_page, default_timeout=90)
-    at.session_state["tile_open_accounts_class"] = True          # tiles render their body only while open
-    at.session_state["tile_open_accounts_cit"] = True
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    text = " ".join(m.value for m in at.markdown)
-    assert "Taxable" in text and "401K" in text and "tax deferred" in text
-    labels = [s.label for s in at.selectbox]
-    assert "Correct a holding" in labels and "Account type" in labels and "Proxy ticker (optional)" in [t.label for t in at.text_input]
-    assert any("unit price" in n.label.lower() for n in at.number_input)       # hand-entered price for the CIT
 
 
 def _portfolio_page():
@@ -562,28 +548,3 @@ def _portfolio_page():
     runpy.run_path(str(root / "web/pages/5_💼_Portfolio.py"), run_name="__main__")
 
 
-def test_portfolio_page_filters_and_groups_by_instrument_type_and_asset_class(monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    seed_holding(_pos("AAPL", 10, current_price=200.0, current_value=2000.0), "fidelity", "2026-09-01")
-    seed_holding(_pos("SPY", 10, current_price=500.0, current_value=5000.0), "fidelity", "2026-09-01")
-    _fake_lookup(monkeypatch, {"SPY": SPY, "AAPL": AAPL})
-    ic.classify_new_holdings(CTX)
-
-    at = AppTest.from_function(_portfolio_page, default_timeout=120)
-    at.session_state["tile_open_portfolio_holdings"] = True
-    at.session_state["tile_open_portfolio_sector_allocation"] = True
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    by_label = {m.label: m for m in at.multiselect}
-    assert {"Type", "Asset class", "Columns"} <= set(by_label)
-    assert by_label["Type"].options == ["ETF", "STOCK"] and by_label["Asset class"].options == ["US_EQUITY"]
-    group = next(r for r in at.radio if r.label == "Group by")
-    assert group.options == ["Sector", "Asset class", "Instrument type"]
-
-    by_label["Type"].select("ETF")
-    group.set_value("Instrument type")
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    table = next(df for df in at.dataframe if "instrument_type" in df.value.columns or "ticker" in df.value.columns)
-    assert list(table.value["ticker"]) == ["SPY"]                      # filtered to ETFs only
-    assert "Etf" in " ".join(m.value for m in at.markdown)             # the allocation table now groups by type

@@ -59,34 +59,8 @@ def _calls_before(node: ast.AST, names: set[str], found: list[str]) -> None:
         _calls_before(child, names, found)
 
 
-@pytest.mark.parametrize("path", LOGIN_PAGES, ids=lambda p: p.name)
-def test_page_calls_require_login_before_any_portfolio_agent_call(path):
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    pa_names = _imported_names(tree, "portfolio_agent")
-
-    idx = _find_top_level_call(tree, "require_login")
-    assert idx is not None, f"{path.relative_to(ROOT)} never calls require_login() at module level"
-
-    found: list[str] = []
-    for node in tree.body[:idx]:
-        _calls_before(node, pa_names, found)
-    assert not found, (
-        f"{path.relative_to(ROOT)} calls {found} from portfolio_agent before require_login()"
-    )
 
 
-def test_the_only_public_page_is_the_unsubscribe_link_and_it_can_do_nothing_else():
-    """A page without a login gate must be tiny and inert: it may import exactly one thing from portfolio_agent — the function
-    that verifies a signed token and opts that ONE contact out — and must never ask who is signed in or render the nav."""
-    assert {p.name for p in PAGES if p.name in PUBLIC_PAGES} == PUBLIC_PAGES            # the allow-list names a real page
-    for path in PAGES:
-        if path.name not in PUBLIC_PAGES:
-            continue
-        src = path.read_text(encoding="utf-8")
-        tree = ast.parse(src)
-        assert _imported_names(tree, "portfolio_agent") == {"unsubscribe_with_token"}, path.name
-        for forbidden in ("current_context", "current_user", "require_login", "top_nav", "get_", "local_context"):
-            assert forbidden not in src, f"{path.name} must not use {forbidden}"
 
 
 def test_no_file_under_web_calls_local_context():

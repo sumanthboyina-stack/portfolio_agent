@@ -37,15 +37,15 @@ def _visible_sql(owner: str | None, alias: str = "") -> tuple[str, list]:
 
 def _resolve_portfolio_id(owner: str | None) -> tuple[int | None, bool]:
     """
-    (portfolio_id, scoped). scoped=False means no owner was supplied (a
-    caller outside a real chat request, e.g. a direct test call) — the
-    legacy, unscoped, single-portfolio read. scoped=True with
-    portfolio_id=None means a real logged-in owner who simply has no
-    portfolio yet — callers MUST treat that as EMPTY holdings, never fall
-    back to the global read.
+    (portfolio_id, scoped). Always scoped: scoped=True with portfolio_id=None
+    means "no portfolio for this caller" — a real owner who has none yet, OR
+    no owner at all — and callers MUST treat that as EMPTY holdings. There is
+    no unscoped read: with several members in one database a missing owner
+    must never fall back to the combined book (it used to, for direct test
+    calls; those now pass an owner).
     """
     if owner is None:
-        return None, False
+        return None, True
     from portfolio_agent.tools.holdings_db import get_portfolio_by_owner
     p = get_portfolio_by_owner(owner)
     return (p["portfolio_id"] if p else None), True

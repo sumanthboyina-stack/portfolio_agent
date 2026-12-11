@@ -13,7 +13,7 @@ from typing import Callable
 from fastapi import Depends, Request
 
 from api.security.request_id import request_id_from_scope
-from api.security.sessions import SESSION_COOKIE, Session
+from api.security.sessions import Session, session_cookie_name
 from portfolio_agent.services.context import (
     AuthenticationError,
     RequestContext,
@@ -27,7 +27,7 @@ def get_session(request: Request) -> Session:
     cached = getattr(request.state, "session", None)
     if cached is not None:
         return cached
-    session = request.app.state.sessions.validate(request.cookies.get(SESSION_COOKIE))
+    session = request.app.state.sessions.validate(request.cookies.get(session_cookie_name()))
     request.state.session = session
     request.state.owner = session.owner
     return session

@@ -13,7 +13,7 @@ A personal investment research assistant that runs a structured multi-analyst pi
 - **Short interest (FINRA)** — settlement dates are computed deterministically (mid-month + end-of-month, with an 8-business-day publication lag). When new data is due, one paginated FINRA API call fetches the full file; rows are filtered to your ticker universe and stored in `short_interest`. Trend direction and days-to-cover are computed in Python and injected into the Research prompt
 - **Prediction history** — every recommendation is written to SQLite with the start price; outcome is evaluated when the horizon matures using actual closing prices
 - **Validation layer** — nightly job computes directional accuracy, high/low conviction accuracy, Brier score, and log-loss; results are broken down by horizon, ticker, and model
-- **Streamlit dashboard** — authenticated browser UI for investment research, portfolio holdings and allocation, investment accounts, transaction ledgers, financial goals, predictions, validation, and recent activity. **Validation** compares Portfolio, Watchlist and Opportunities (tickers APEX found on its own) side by side. **My Wealth** gives an owner-scoped overview of tracked brokerage assets; it is not a complete net-worth statement and does not link goal targets to account balances.
+- **Web app** (React SPA + FastAPI API, see `web-react/` and `api/`) — authenticated browser UI for investment research, portfolio holdings and allocation, investment accounts, transaction ledgers, financial goals, predictions, validation, and recent activity. **Validation** compares Portfolio, Watchlist and Opportunities (tickers APEX found on its own) side by side. **My Wealth** gives an owner-scoped overview of tracked brokerage assets; it is not a complete net-worth statement and does not link goal targets to account balances.
 
 ## What it does NOT do
 
@@ -74,23 +74,23 @@ Edit `config/watchlist.yaml` to add tickers you want tracked but don't hold. Gro
 
 ### Web login (Entra ID)
 
-The web dashboard requires signing in with Entra ID (`st.login("entra")`) plus an allow-list check — nobody can reach a page without both a real login and an invited, enabled row.
+The web app signs in with Entra ID (OIDC, server-side sessions) plus an invite-only allow-list check — nobody can reach a page without both a real login and an invited, enabled row. Configuration comes from environment variables only (see `api/settings.py` and `deploy/.env.example`).
 
-1. Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill in `cookie_secret` (any long random string), `client_id`, `client_secret`, and `server_metadata_url` from your Entra app registration. `.streamlit/secrets.toml` is gitignored — never commit it.
-2. Add `http://localhost:8501/oauth2callback` as a redirect URI on that app registration for local runs.
-3. Seed yourself as the first admin — **`--owner` must be `portfolio_agent.domain.LOCAL_OWNER`** (currently `sumanth_b`), not a placeholder string, or your session's identity won't match any of your existing data:
+1. Register an Entra app and set `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_METADATA_URL`, `AUTH_REDIRECT_URI` and a 32+ character `SESSION_SECRET`.
+2. Seed yourself as the first admin — **`--owner` must be `portfolio_agent.domain.LOCAL_OWNER`** (currently `sumanth_b`), not a placeholder string, or your session's identity won't match any of your existing data:
    ```bash
    python main.py --auth-invite you@example.com --owner sumanth_b --role admin
    ```
-4. `./run_web.sh`, sign in, then invite/disable further users from the Users section on the Profile page (admin only).
+3. Sign in, then invite/disable further users from the Users section on the Profile page (admin only).
 
 `--auth-list` and `--auth-disable EMAIL` manage users from the CLI the same way.
 
-### Run the dashboard
+### Run the app
 
 ```bash
-./run_web.sh
-# opens at http://localhost:8501
+./run_api.sh                                          # API on http://127.0.0.1:8000
+cd web-react && npm run dev                           # UI on http://localhost:5173 (proxies /api)
+../.venv/bin/python ../scripts/dev_stack.py           # alternative: API + a stub identity provider, dev only
 ```
 
 ### Run the daily pipeline manually
@@ -109,17 +109,11 @@ The pipeline is designed to run on a daily cadence. Suggested cron schedule (CST
 0   17 * * 1-5   /path/to/portfolio-agent/run_validate.sh     # evening batch (validation + calibration + snapshot)
 ```
 
-The web UI Schedule page can also trigger manual runs directly from the browser.
+The Schedule page in the web app can also trigger manual runs from the browser.
 
-### Deploying to Azure App Service
+### Deploying to Azure
 
-Notes only — no infra is set up by this repo.
-
-- Streamlit's `[auth]` block only ever reads `.streamlit/secrets.toml`, never environment variables. Store the real values as App Service **App Settings** (or Key Vault references), then run `python scripts/write_secrets.py` from the startup command, before Streamlit, to render `secrets.toml` from `AUTH_REDIRECT_URI`, `AUTH_COOKIE_SECRET`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_METADATA_URL`.
-- Add the production redirect URI to the app registration: `https://<app-name>.azurewebsites.net/oauth2callback`.
-- Enable **WebSockets** on the App Service (Streamlit needs them) and enforce **HTTPS only**.
-- Don't also turn on App Service **Easy Auth** — one auth layer only (`st.login`); stacking both breaks the OIDC callback.
-- SQLite needs a persistent mount on App Service (the default filesystem is ephemeral across restarts/scale events) — flag this as a follow-up; it isn't auth work.
+See `docker-compose.yml` and `deploy/`. SQLite needs a persistent local disk and exactly one API and one worker, so the intended target is a single Azure VM with a managed disk running the compose stack (not App Service or Container Apps). Secrets come from Key Vault as environment variables.
 
 ---
 

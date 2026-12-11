@@ -151,3 +151,32 @@ def test_prompt_is_truncated():
     prompt = comp.call_args.kwargs["messages"][0]["content"]
     assert len(prompt) < m.MAX_PROMPT_CHARS + 3_000
     assert "[truncated]" in prompt
+
+
+# ── privacy boundary: nothing identifying reaches the model ────────────────────
+
+PII_CSV = (
+    "Account Name,Account Number,Ticker,Shares,Value\n"
+    "Individual,Z12345678,AAPL,10,2000.00\n"
+    "Prepared for: Jane Q Doe\n"
+    "Contact jane.doe@example.com  phone (555) 123-4567  SSN 123-45-6789\n"
+    "Mail to 123 Main Street, Springfield, IL 62704\n"
+).encode()
+
+
+def test_the_csv_path_redacts_identifiers_and_the_file_name_before_the_model_sees_anything():
+    with patch("litellm.completion", return_value=_fake_response(json.dumps([{"ticker": "AAPL", "shares": 10}]))) as comp:
+        rows = m.parse_holdings_with_llm(PII_CSV, "Jane_Doe_SSN_statement.csv")
+    prompt = comp.call_args.kwargs["messages"][0]["content"]
+    for private in ("Z12345678", "jane.doe@example.com", "123-45-6789", "555) 123-4567", "Jane Q Doe", "Jane_Doe", "123 Main Street", "62704"):
+        assert private not in prompt, private
+    assert "5678" in prompt          # the last four survive: they are how accounts are told apart
+    assert "AAPL" in prompt          # what extraction needs is kept
+    assert [r["ticker"] for r in rows] == ["AAPL"]
+
+
+def test_the_tax_lots_tool_never_labels_an_account_with_its_full_number():
+    from portfolio_agent.chat.engine_tools import _masked_account
+    assert _masked_account("BOBSECRET9999") == "····9999"
+    assert "BOBSECRET" not in _masked_account("BOBSECRET9999")
+    assert _masked_account(None) == "" and _masked_account("1234") == "1234"

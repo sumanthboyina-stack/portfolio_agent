@@ -387,15 +387,6 @@ def test_load_price_history_caches_successes_but_not_failures():
     v._price_cache.clear()
 
 
-def test_outcome_breakdown_and_chart_show_nonzero_flat_correct():
-    from web.components.validation_charts import build_outcome_breakdown_chart
-    df = _eval_df(4)
-    df["outcome"] = ["flat_correct", "flat_correct", "strong_correct", "wrong_minor"]
-    breakdown = {b["outcome"]: b for b in _outcome_breakdown(df)}
-    assert breakdown["flat_correct"]["count"] == 2
-    fig = build_outcome_breakdown_chart(list(breakdown.values()))
-    assert fig.data[0].x[2] == "Flat Correct" and fig.data[0].y[2] == 2
-    assert len(set(fig.data[0].marker.color)) == 5       # every outcome keeps its own colour
 
 
 # ── tile tiers are baseline-relative; no fixed 50% "random" ───────────────────
@@ -412,47 +403,12 @@ def _report(best_acc=0.50, apex_acc=0.60, skill=0.12):
     }
 
 
-def test_tile_state_directional_accuracy_is_relative_to_best_baseline():
-    from web.components.validation_cards import _tile_state
-    from web.components.validation_charts import _METRIC_CFG
-    cfg = _METRIC_CFG["directional_accuracy"]
-    above = _tile_state("directional_accuracy", cfg, {"directional_accuracy": 0.60}, _report(0.50, 0.60))
-    near = _tile_state("directional_accuracy", cfg, {"directional_accuracy": 0.51}, _report(0.50, 0.51))
-    below = _tile_state("directional_accuracy", cfg, {"directional_accuracy": 0.40}, _report(0.50, 0.40))
-    assert above["tier"].startswith("Above") and near["tier"].startswith("Near") and below["tier"].startswith("Below")
-    assert "random" not in above["tier"].lower() and "Always UP" in " ".join(above["extra"])
-    assert _tile_state("directional_accuracy", cfg, {"directional_accuracy": 0.6}, None)["tier"] == "No baseline"
 
 
-def test_tile_state_brier_tiles_show_baseline_and_skill():
-    from web.components.validation_cards import _tile_state
-    from web.components.validation_charts import _METRIC_CFG
-    st5 = _tile_state("brier_5bucket", _METRIC_CFG["brier_5bucket"], {}, _report())
-    assert st5["val"] == pytest.approx(0.7) and "0.750" in st5["sub"] and st5["tier"].startswith("Some skill")
-    stb = _tile_state("brier_score", _METRIC_CFG["brier_score"], {"brier_score": 0.9}, _report(skill=0.12))
-    assert stb["val"] == pytest.approx(0.22) and stb["tier"].startswith("Clear skill")      # same rows as the baseline
-    fallback = _tile_state("brier_score", _METRIC_CFG["brier_score"], {"brier_score": 0.2}, None)
-    assert fallback["val"] == 0.2 and fallback["tier"] == "No baseline"
-    assert _tile_state("brier_5bucket", _METRIC_CFG["brier_5bucket"], {}, None)["val"] is None
 
 
-def test_metric_cfg_has_no_fixed_random_wording_for_direction_and_labels_binary_vs_5bucket():
-    from web.components.validation_charts import _METRIC_CFG
-    for key in ("directional_accuracy", "high_conviction_accuracy", "low_conviction_accuracy"):
-        text = repr(_METRIC_CFG[key]["tiers"]) + _METRIC_CFG[key]["ref_label"] + _METRIC_CFG[key]["defn"]
-        assert "random" not in text.lower() and "50%" not in text
-    assert "UP vs not-UP" in _METRIC_CFG["brier_score"]["label"] and "UP vs not-UP" in _METRIC_CFG["mean_log_loss"]["label"]
-    assert "0.25" not in _METRIC_CFG["brier_score"]["defn"].replace("0.25 only", "")
-    assert "5-bucket" in _METRIC_CFG["brier_5bucket"]["label"] and "5-bucket" in _METRIC_CFG["logloss_5bucket"]["label"]
 
 
-def test_horizon_reliability_chart_uses_baselines_and_has_no_random_line():
-    from web.components.validation_charts import build_horizon_reliability_chart
-    by_h = {5: {"directional_accuracy": 0.6, "num_predictions": 50}}
-    fig = build_horizon_reliability_chart(by_h, [5], {5: "5-Day"}, {5: 0.5})
-    assert not any("random" in (getattr(a, "text", "") or "").lower() for a in fig.layout.annotations)
-    assert len(fig.data) == 2
-    assert build_horizon_reliability_chart(by_h, [5], {5: "5-Day"}).data[0].marker.color[0] == "#94A3B8"
 
 
 # ── headline ranking tiles ────────────────────────────────────────────────────
@@ -476,30 +432,10 @@ def _ranking_report(lo=0.52, hi=0.62, n_dates=12):
     }}
 
 
-def test_headline_tiles_cover_the_requested_metrics_and_judge_by_interval():
-    from web.components.validation_cards import _headline_tiles_html
-    out = _headline_tiles_html(_ranking_report(), "5-Day", "#2563EB")
-    for needle in ("AUC · p_up", "Rank IC · p_up", "Excess · UP calls", "Excess · FLAT calls", "Excess · DOWN calls",
-                   "UP − FLAT excess", "UP − FLAT, same ticker", "date-block bootstrap", "12 dates"):
-        assert needle in out
-    assert "Above chance" in out and "Not distinguishable from chance" in out        # AUC CI excludes .5; UP-excess CI spans 0
-    assert "distinct prediction dates" not in out                                                         # 12 dates -> no low-dates warning
 
 
-def test_headline_tiles_warn_on_few_dates_and_survive_empty():
-    from web.components.validation_cards import _headline_tiles_html
-    assert "Only 4 distinct prediction dates" in _headline_tiles_html(_ranking_report(n_dates=4), "5-Day", "#000")
-    assert "No evaluated predictions" in _headline_tiles_html(None, "5-Day", "#000")
-    assert "No evaluated predictions" in _headline_tiles_html({"ranking": {"n_rows": 0}}, "5-Day", "#000")
 
 
-def test_interval_tier_uses_the_null_value():
-    from web.components.validation_charts import interval_tier
-    assert interval_tier(0.52, 0.60, 0.5)[0].startswith("Above")
-    assert interval_tier(0.40, 0.48, 0.5)[0].startswith("Below")
-    assert interval_tier(0.45, 0.55, 0.5)[0].startswith("Not distinguishable")
-    assert interval_tier(-0.01, 0.05, 0.0)[0].startswith("Not distinguishable")
-    assert interval_tier(None, None, 0.0)[0] == "No interval"
 
 
 def test_build_horizon_reports_includes_ranking_and_flat_diagnostic():

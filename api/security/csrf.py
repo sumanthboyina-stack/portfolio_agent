@@ -23,9 +23,14 @@ from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from api.errors import problem_response
+from api.security import cookie_mode
 from api.security.request_id import request_id_from_scope
 
 CSRF_COOKIE = "__Host-csrf"
+
+
+def csrf_cookie_name() -> str:
+    return cookie_mode.name(CSRF_COOKIE)
 CSRF_HEADER = "x-csrf-token"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 EXEMPT_PATHS = frozenset({"/api/v1/public/unsubscribe"})
@@ -53,7 +58,7 @@ def token_is_valid(secret: bytes, token: str | None) -> bool:
 
 def set_csrf_cookie(response: Response, token: str, max_age: int) -> None:
     # Readable by the SPA on purpose (it copies the value into X-CSRF-Token): NOT HttpOnly. __Host- => Secure, Path=/, no Domain.
-    response.set_cookie(CSRF_COOKIE, token, max_age=max_age, path="/", secure=True, httponly=False, samesite="strict")
+    response.set_cookie(csrf_cookie_name(), token, max_age=max_age, path="/", secure=cookie_mode.secure(), httponly=False, samesite="strict")
 
 
 class CsrfMiddleware:
@@ -72,7 +77,7 @@ class CsrfMiddleware:
             await self._deny(scope, receive, send, "Origin not allowed.")
             return
         header = request.headers.get(CSRF_HEADER)
-        cookie = request.cookies.get(CSRF_COOKIE)
+        cookie = request.cookies.get(csrf_cookie_name())
         if not header or not cookie or not hmac.compare_digest(header, cookie) or not token_is_valid(self.secret, header):
             await self._deny(scope, receive, send, "CSRF token missing or invalid.")
             return

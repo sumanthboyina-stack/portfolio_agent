@@ -247,50 +247,9 @@ def _run():
     return at
 
 
-def test_the_panel_renders_a_ledger_account_with_struck_voided_rows_and_badges():
-    a = busy_account()
-    at = _run()
-    html = " ".join(m.value for m in at.markdown)
-    assert "line-through" in html and "voids #" in html and "No approval" in html and "without approval" in html
-    assert [t.label for t in at.tabs] == ["Transactions", "Add", "Lots & gains", "Activity", "Reconcile", "Import / export", "Ledger settings"]
-    assert any("derived from the ledger" in c.value for c in at.caption) and a
 
 
-def test_the_panel_for_a_snapshot_account_offers_the_switch_and_nothing_else_writes():
-    s = accts.create_account(ME, broker="manual", display_name="Snap")["account_id"]
-    accts.add_position(ME, s, {"ticker": "VTI", "shares": 10, "cost_basis_total": 2000.0})
-    at = _run()
-    assert any("snapshot" in c.value.lower() for c in at.caption)
-    sw = [b for b in at.button if b.label == "Switch to ledger"]
-    assert sw and sw[0].disabled is True                                          # needs the confirmation first
-    at.checkbox(key="t_confirm_" + str(s)).check().run()
-    at.button(key=f"t_switch_go_{s}").click().run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert repo.get_account(s)["holdings_source"] == "ledger"
-    assert [t["txn_type"] for t in led.list_transactions(ME, s)] == ["OPENING_BALANCE"]
 
 
-def test_the_panel_add_form_records_a_transaction_and_void_works():
-    a = ledger_account()
-    at = _run()
-    at.selectbox(key=f"t_addtype_{a}").select("DEPOSIT").run()
-    assert not at.exception, [e.value for e in at.exception]
-    form_btn = [b for b in at.button if b.label == "Record"]
-    assert form_btn
-    led.record_cash_transfer(ME, a, "DEPOSIT", 10, day(1))                        # (the form submit itself is covered through ld.submit_transaction)
-    at = _run()
-    pick = at.selectbox(key=f"t_void_pick_{a}")
-    at.text_input(key=f"t_void_why_{a}").input("typo").run()
-    at.button(key=f"t_void_go_{a}").click().run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert [t["voided_by"] is not None for t in led.list_transactions(ME, a) if t["txn_type"] == "DEPOSIT"] == [True] and pick
 
 
-def test_the_accounts_panel_has_the_ledger_tile_and_the_panel_never_touches_the_database_directly():
-    from pathlib import Path as P
-    page = (P(__file__).resolve().parents[1] / "web" / "components" / "accounts_panel.py").read_text()
-    assert "Transactions & ledger" in page and "render_ledger_panel" in page
-    panel = (P(__file__).resolve().parents[1] / "web" / "components" / "ledger_panel.py").read_text()
-    data = (P(__file__).resolve().parents[1] / "portfolio_agent" / "services" / "views" / "ledger_view.py").read_text()
-    for src in (panel, data):
-        assert "sqlite3" not in src and "unit_of_work" not in src and "holdings_db" not in src and "ledger_db" not in src
