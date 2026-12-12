@@ -8,7 +8,6 @@ import sqlite3
 from datetime import date
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 import portfolio_agent.tools.db as db_module
 from portfolio_agent.domain import LOCAL_OWNER
@@ -237,20 +236,8 @@ def _cit_account():
     return inst["ticker"]
 
 
-def _form():
-    import sys
-    from pathlib import Path as P
-    sys.path.insert(0, str(P.cwd()))
-    import web.components.holdings_import as comp
-    from portfolio_agent.services.context import local_context as lc
-    comp.current_context = lambda s: lc("web")
-    comp.render_manual_breakdown_form("t")
 
 
-def _run():
-    at = AppTest.from_function(_form, default_timeout=60).run()
-    assert not at.exception, [e.value for e in at.exception]
-    return at
 
 
 

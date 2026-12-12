@@ -418,20 +418,5 @@ def test_pandas_breakdown_by_instrument_type_uses_the_standard_yardsticks():
     assert instrument_type_breakdown(pd.DataFrame()) == []
 
 
-def _qa_page():
-    import runpy
-    import sys
-    import types
-    from pathlib import Path
-    root = Path.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    auth.current_user = lambda: types.SimpleNamespace(is_admin=True)
-    auth.current_context = lambda source: local_context(source)
-    runpy.run_path(str(root / "web/pages/11_🔬_Validation_QA.py"), run_name="__main__")
 
 

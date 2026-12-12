@@ -703,37 +703,8 @@ def test_chat_tool_is_owner_scoped_read_only_and_has_no_overall_score():
 
 
 
-def _health_page():
-    import runpy
-    import sys
-    from pathlib import Path as P
-    import streamlit as st
-    root = P.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import RequestContext, _mint_identity_for_tests
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    from portfolio_agent.domain import LOCAL_OWNER
-    who = st.session_state.get("_owner", LOCAL_OWNER)
-    auth.current_context = lambda source: RequestContext(identity=_mint_identity_for_tests(who), source=source)
-    st.session_state["portfolio_section"] = "health"        # the Health section of the Portfolio page
-    runpy.run_path(str(root / "web/pages/5_💼_Portfolio.py"), run_name="__main__")
 
 
-def _home_card():
-    import sys
-    from pathlib import Path as P
-    import streamlit as st
-    sys.path.insert(0, str(P.cwd()))
-    import web.auth as auth
-    from portfolio_agent.services.context import local_context
-    auth.require_login = lambda: None
-    auth.current_context = lambda source: local_context(source)
-    from web.components.portfolio_health import render_health_home_card
-    render_health_home_card(auth.current_context("dashboard"))
-    st.write("done")
 
 
 

@@ -132,7 +132,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     from portfolio_agent.tools.db import update_if_any
     update_if_any(conn, "restricted_list", "owner IS NULL", "UPDATE restricted_list SET owner = ? WHERE owner IS NULL", (LOCAL_OWNER,))
     # One-time rename: LOCAL_OWNER was "local" before this deployment's single
-    # user was named "sumanth_b" ahead of registration/login. Idempotent.
+    # user was named LOCAL_OWNER ahead of registration/login. Idempotent.
     update_if_any(conn, "restricted_list", "owner = 'local'", "UPDATE restricted_list SET owner = ? WHERE owner = 'local'", (LOCAL_OWNER,))
     _migrate_owner_scoping(conn)
     if not _LEGACY_YAML.exists():

@@ -616,31 +616,8 @@ def test_a_forecast_context_is_identical_whatever_a_person_chose():
 
 # ── Profile page ──────────────────────────────────────────────────────────────
 
-def _profile_page():
-    import runpy
-    import sys
-    import types
-    from pathlib import Path as P
-    import streamlit as st
-    root = P.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context as lc
-    admin = bool(st.session_state.get("_test_admin", False))
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    auth.current_user = lambda: types.SimpleNamespace(is_admin=admin, email="a@b.c")
-    auth.current_context = lambda source: lc(source)
-    runpy.run_path(str(root / "web/pages/12_👤_Profile.py"), run_name="__main__")
 
 
-def _run_page(is_admin: bool):
-    from streamlit.testing.v1 import AppTest
-    at = AppTest.from_function(_profile_page, default_timeout=90)
-    at.session_state["_test_admin"] = is_admin
-    at.run()
-    return at
 
 
 

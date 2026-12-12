@@ -2,43 +2,42 @@
 LLM model registry — task-aware routing with multi-provider failover.
 
 Hierarchy principle:
-  Claude and Google (Gemini) are PAID subscriptions: used ONLY for top-reasoning tasks
-  ("reasoning" chain / APEX champion), never for bulk triage/flash/fast work.
-  Low-reasoning tasks  (triage, flash, fast):   free Groq/Mistral/Cloudflare/OpenRouter first;
-                                                 GPT-4o-mini → GPT-4o as paid last-resort.
-  High-reasoning tasks (analyst, reasoning):     paid quality-first → OR high-reasoning → Groq
+  Low-reasoning tasks  (triage, flash, fast):   free/cheap Groq, Mistral and Cloudflare models first;
+                                                 GPT-4o-mini -> GPT-4o as a paid last resort.
+  High-reasoning tasks (analyst, reasoning):     paid quality-first (GPT-5 / o3, Claude-Sonnet for interactive
+                                                 chat), then OpenRouter and Mistral high-reasoning models.
+  No chain contains a Gemini model. FAILOVER_CHAINS below is the source of truth; this summary and the README
+  ("Batch pipeline phases") must be updated together with it.
 
-Task → model mapping (in priority order):
+Task -> model mapping (in priority order, as built in FAILOVER_CHAINS):
 
-  triage    Groq-70B → Groq-20B → Mistral
-            → OR-Nemotron-Nano
-            → GPT-4o-mini → GPT-4o  (paid last resort)
+  triage    Groq GPT-OSS-120B -> Groq GPT-OSS-20B -> Mistral-Small -> Ministral-8B
+            -> CF-Llama-3.3-70B -> CF-Mistral-Small-3.1 -> OR-Nemotron-Nano
+            -> GPT-4o-mini -> GPT-4o  (paid last resort)
             Bulk news batch classification.
 
-  flash     Groq-70B → Groq-20B → Mistral
-            → GPT-4o-mini → GPT-4o  (paid last resort)
+  flash     same chain as triage.
             Fundamentals / research batch LLM.
 
-  fast      Groq-70B → Groq-20B → Mistral
-            → GPT-4o-mini → GPT-4o  (paid last resort)
+  fast      same as triage without OR-Nemotron-Nano.
             Clearance, technical. Uses ADK tools.
 
-  analyst   GPT-5 → o3 → OR-Claude-Opus-4.8 → OR-Qwen3.7-Max → OR-Grok-4.3
-            Macro regime, risk synthesis (morning/daily batch: Claude-Sonnet removed). Uses ADK tools.
+  analyst   GPT-5 -> o3 -> OR-Claude-Opus-4.8 -> OR-Qwen3.7-Max -> OR-Grok-4.3
+            -> Mistral-Large -> Magistral-Medium
+            Macro regime, risk synthesis (morning/daily batch). Uses ADK tools.
 
-  reasoning Claude-Sonnet → GPT-5 → o3 → OR-Claude-Opus-4.8 → OR-Qwen3.7-Max
-            → OR-Grok-4.3 → Groq-70B
+  reasoning Claude-Sonnet -> GPT-5 -> o3 -> OR-Claude-Opus-4.8 -> OR-Qwen3.7-Max
+            -> OR-Grok-4.3 -> Mistral-Large -> Magistral-Medium
             Interactive APEX chat (single-ticker). Daily batch APEX uses a separate,
             deterministic plan: one champion model plus an ordered fallback list from
-            {Claude-Sonnet, GPT-4o, GPT-5, o3}, configured in engine_settings (see
-            apex_dual_run.py); OR high-reasoning models are mid-tier fallbacks here
-            in the linear chain; Groq-70B is last resort.
+            {Claude-Sonnet, GPT-4o, GPT-5, o3, DeepSeek-Chat, ...}, configured in engine_settings
+            (see apex_dual_run.py and the README "Model providers" section).
             o3 doesn't support temperature != 1 — call sites that may hit it pass
             litellm's drop_params=True rather than special-casing the model.
 
 OpenRouter (OR): gateway to 300+ models via single key (OPENROUTER_API_KEY).
   High-reasoning (analyst/reasoning): OR-Claude-Opus-4.8, OR-Qwen3.7-Max, OR-Grok-4.3
-  Free/cheap (triage):                 OR-Nemotron-Nano (free)
+  Free/cheap (triage/flash):           OR-Nemotron-Nano (free)
   Removed (no longer on OpenRouter, 20261029): OR-Granite-8B, OR-Ring-1T, OR-Mistral-Med-3.5
 
 ModelSession: tracks the working model index across a batch of same-agent calls.
@@ -174,9 +173,7 @@ GEMINI_COUNTER = _GeminiCallCounter()
 # Each entry: (litellm_model_id, provider_label, display_name)
 
 FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
-    # Low-reasoning: free Gemini/Groq first, then OpenRouter free/cheap fallbacks.
-    # Lite model is primary for triage: higher daily quota for bulk batches.
-    # OpenRouter free tier (Owl-Alpha, Laguna, Nemotron) added as final safety net.
+    # Low-reasoning: free Groq/Mistral/Cloudflare first, then OpenRouter free (Nemotron), then paid GPT-4o-mini/GPT-4o.
     # OR-Owl-Alpha and Groq-8B removed from all chains:
     # OR-Owl-Alpha produced 20% directional accuracy (n=9) in validation — below random.
     # Groq-8B produced 0% directional accuracy (n=1) — removed on principle.

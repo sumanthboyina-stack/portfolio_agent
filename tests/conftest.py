@@ -4,7 +4,12 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+import os
+
 import pytest
+
+# Tests assume the original owner id whatever the developer's shell exports.
+os.environ["APEX_LOCAL_OWNER"] = "sumanth_b"
 
 # SAFETY NET: the default database for the WHOLE test session is a throwaway file, set before any test runs. Individual tests
 # still point DB_PATH at their own tmp file; but if one ever undoes that (monkeypatch.undo(), a fixture mistake), it falls back
@@ -12,6 +17,87 @@ import pytest
 import portfolio_agent.tools.db as _apex_db_module
 
 _apex_db_module.DB_PATH = Path(tempfile.mkdtemp(prefix="apex-tests-")) / "session.db"
+
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", "testserver", ""}
+
+
+def _is_local(host) -> bool:
+    return str(host) in _LOCAL_HOSTS or str(host).endswith(".local") and str(host).startswith("testserver")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_network(monkeypatch):
+    """
+    BACKSTOP: no test may reach the internet. The per-service guards below stop the known call sites; this one catches everything else
+    (sockets, DNS, and curl_cffi, the transport yfinance uses and Python sockets never see). Every attempt is RECORDED and the test fails
+    at teardown, so code that swallows the exception (most fetchers do: "no data, move on") cannot hide a leak. Loopback is allowed.
+    A test that needs HTTP patches the client (fake session / `litellm.completion` / the fetch function), as the existing ones do.
+    """
+    import socket
+    attempts: list[str] = []
+
+    def _origin() -> str:
+        import traceback
+        for fr in reversed(traceback.extract_stack()):
+            if "/portfolio_agent/" in fr.filename or "/api/" in fr.filename or "/worker/" in fr.filename:
+                return f" (from {fr.filename.split('portfolio-agent/')[-1]}:{fr.lineno})"
+        return ""
+    real_connect, real_connect_ex, real_gai = socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo
+
+    def _check(address):
+        if isinstance(address, tuple) and not _is_local(address[0]):
+            attempts.append(f"socket {address[0]}:{address[1] if len(address) > 1 else ''}{_origin()}")
+            raise OSError(f"live network blocked in tests: {address[0]}")
+
+    def connect(self, address):
+        _check(address)
+        return real_connect(self, address)
+
+    def connect_ex(self, address):
+        _check(address)
+        return real_connect_ex(self, address)
+
+    def getaddrinfo(host, *a, **k):
+        if host is not None and not _is_local(host):
+            attempts.append(f"dns {host}{_origin()}")
+            raise socket.gaierror(f"live network blocked in tests: {host}")
+        return real_gai(host, *a, **k)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    try:
+        from curl_cffi.requests import Session as _CurlSession
+
+        def _curl_blocked(self, method, url, *a, **k):
+            attempts.append(f"curl_cffi {method} {url}{_origin()}")
+            raise RuntimeError(f"live network blocked in tests: {url}")
+        monkeypatch.setattr(_CurlSession, "request", _curl_blocked)
+    except ImportError:
+        pass
+    yield
+    assert not attempts, "test reached the real network (mock it): " + "; ".join(sorted(set(attempts))[:5])
+
+
+@pytest.fixture(autouse=True)
+def _no_live_market_data(monkeypatch):
+    """
+    Yahoo (yfinance) and the news RSS feeds are the network calls most code paths can reach without meaning to (a price refresh, a news
+    tool, a benchmark). Unless a test patches them itself (a later monkeypatch wins over this one), they return NOTHING, like an outage:
+    an empty frame / an empty feed. The _no_real_network backstop above catches anything else.
+    """
+    import feedparser
+    import pandas as pd
+    import yfinance as yf
+    monkeypatch.setattr(yf, "download", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr(yf.Ticker, "history", lambda self, *a, **k: pd.DataFrame())
+    from types import SimpleNamespace
+    monkeypatch.setattr(yf.Ticker, "info", property(lambda self: {}))
+    monkeypatch.setattr(yf.Ticker, "fast_info", property(lambda self: SimpleNamespace(last_price=0.0)))
+    monkeypatch.setattr(yf.Ticker, "news", property(lambda self: []))
+    monkeypatch.setattr(yf, "Search", lambda *a, **k: SimpleNamespace(quotes=[], news=[]))
+    monkeypatch.setattr(feedparser, "parse", lambda *a, **k: feedparser.FeedParserDict(entries=[], feed={}, bozo=1))
 
 
 @pytest.fixture(autouse=True)

@@ -77,9 +77,9 @@ Edit `config/watchlist.yaml` to add tickers you want tracked but don't hold. Gro
 The web app signs in with Entra ID (OIDC, server-side sessions) plus an invite-only allow-list check — nobody can reach a page without both a real login and an invited, enabled row. Configuration comes from environment variables only (see `api/settings.py` and `deploy/.env.example`).
 
 1. Register an Entra app and set `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_METADATA_URL`, `AUTH_REDIRECT_URI` and a 32+ character `SESSION_SECRET`.
-2. Seed yourself as the first admin — **`--owner` must be `portfolio_agent.domain.LOCAL_OWNER`** (currently `sumanth_b`), not a placeholder string, or your session's identity won't match any of your existing data:
+2. Seed yourself as the first admin — **`--owner` must be `portfolio_agent.domain.LOCAL_OWNER`** (set by `APEX_LOCAL_OWNER`; defaults to the id this deployment was created with), not a placeholder string, or your session's identity won't match any of your existing data:
    ```bash
-   python main.py --auth-invite you@example.com --owner sumanth_b --role admin
+   python main.py --auth-invite you@example.com --owner "$APEX_LOCAL_OWNER" --role admin
    ```
 3. Sign in, then invite/disable further users from the Users section on the Profile page (admin only).
 

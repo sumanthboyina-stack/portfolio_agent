@@ -387,36 +387,8 @@ def test_role_breakdown_and_champion_vs_challenger_use_the_same_tickers_and_date
 
 # ── Pages: user Validation hides legacy by default; QA Roles tab pairs champion vs challenger ──
 
-def _user_page():
-    import runpy
-    import sys
-    from pathlib import Path
-    root = Path.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    auth.current_context = lambda source: local_context(source)
-    runpy.run_path(str(root / "web/pages/6_🎯_Validation.py"), run_name="__main__")
 
 
-def _qa_page():
-    import runpy
-    import sys
-    import types
-    from pathlib import Path
-    root = Path.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    auth.current_user = lambda: types.SimpleNamespace(is_admin=True)
-    auth.current_context = lambda source: local_context(source)
-    runpy.run_path(str(root / "web/pages/11_🔬_Validation_QA.py"), run_name="__main__")
 
 
 def _seed_page_rows(role: str, model: str, *, flip: bool = False, n_dates: int = 3, per_date: int = 12) -> None:

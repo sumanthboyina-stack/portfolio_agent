@@ -499,7 +499,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
               "UPDATE predictions SET owner_scope = ? WHERE scope = ? AND owner_scope IS NULL",
               (f"user:{LOCAL_OWNER}", SCOPE_LEGACY))
     # One-time rename: any row already owner-scoped to the old "user:local"
-    # placeholder now belongs to "user:sumanth_b" -- idempotent.
+    # placeholder now belongs to "user:<LOCAL_OWNER>" -- idempotent.
     _backfill(conn, "owner_scope = 'user:local'", "UPDATE predictions SET owner_scope = ? WHERE owner_scope = 'user:local'",
               (f"user:{LOCAL_OWNER}",))
     conn.execute("CREATE INDEX IF NOT EXISTS idx_predictions_scope ON predictions(scope, ticker, created_at)")

@@ -22,6 +22,8 @@ from tests.conftest import (  # noqa: F401  (imported for their autouse side eff
     _no_live_identifier_or_sec_calls,
     _no_live_instrument_lookups,
     _no_live_llm_extraction,
+    _no_live_market_data,
+    _no_real_network,
     _reset_shared_price_cache,
 )
 

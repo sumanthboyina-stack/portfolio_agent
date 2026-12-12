@@ -66,7 +66,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     update_if_any(conn, "watchlist", "owner IS NULL", "UPDATE watchlist SET owner = ? WHERE owner IS NULL", (LOCAL_OWNER,))
     _migrate_to_owner_key(conn)
     # One-time rename: LOCAL_OWNER was "local" before this deployment's single
-    # user was named "sumanth_b" ahead of registration/login. Idempotent.
+    # user was named LOCAL_OWNER ahead of registration/login. Idempotent.
     update_if_any(conn, "watchlist", "owner = 'local'", "UPDATE watchlist SET owner = ? WHERE owner = 'local'", (LOCAL_OWNER,))
     if not _LEGACY_YAML.exists():
         return

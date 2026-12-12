@@ -228,23 +228,8 @@ def test_every_page_function_refuses_another_owners_account():
 
 # ── the panel (AppTest) ───────────────────────────────────────────────────────
 
-def _panel_app():
-    import sys
-    from pathlib import Path as P
-    sys.path.insert(0, str(P.cwd()))
-    import streamlit as st
-    from portfolio_agent.services.context import local_context as lc
-    from portfolio_agent.services.account_service import list_accounts_for
-    from web.components.ledger_panel import render_ledger_panel
-    ctx = lc("web")
-    render_ledger_panel(ctx, list_accounts_for(ctx), key="t")
 
 
-def _run():
-    from streamlit.testing.v1 import AppTest
-    at = AppTest.from_function(_panel_app, default_timeout=60).run()
-    assert not at.exception, [e.value for e in at.exception]
-    return at
 
 
 

@@ -2,7 +2,7 @@
 # library's own requirements (pip install -r requirements.txt) because api/ imports portfolio_agent.
 # Every version is pinned (the exact versions the API test-suite ran against).
 fastapi==0.136.1
-starlette==1.10.0
+starlette==0.52.1   # google-adk (requirements.txt) requires starlette<1; 0.52.1 is the newest release below 1.0
 uvicorn==0.46.0
 pydantic==2.12.5
 pydantic-settings==2.16.4

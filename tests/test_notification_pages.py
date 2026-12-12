@@ -15,7 +15,6 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 import portfolio_agent.tools.db as db_module
 from portfolio_agent.domain import LOCAL_OWNER
@@ -207,39 +206,12 @@ def test_failed_notifications_show_masked_recipients_never_addresses_bodies_or_n
 
 # ── Components (AppTest) ──────────────────────────────────────────────────────
 
-def _app():
-    import sys
-    from pathlib import Path as P
-    import streamlit as st
-    sys.path.insert(0, str(P.cwd()))
-    from portfolio_agent.domain import LOCAL_OWNER
-    from portfolio_agent.services.context import RequestContext, _mint_identity_for_tests
-    from web.components.notifications import render_notifications, render_notifications_admin
-    ctx = RequestContext(identity=_mint_identity_for_tests(st.session_state.get("_who", LOCAL_OWNER)), source="test")
-    st.session_state.setdefault("tile_open_profile_notifications", True)
-    st.session_state.setdefault("tile_open_admin_notifications", True)
-    if st.session_state.get("_admin"):
-        render_notifications_admin(ctx)
-    else:
-        render_notifications(ctx)
-    st.write("rendered")
 
 
-def _run(who: str = LOCAL_OWNER, *, admin: bool = False) -> AppTest:
-    at = AppTest.from_function(_app, default_timeout=60)
-    at.session_state["_who"] = who
-    at.session_state["_admin"] = admin
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    return at
 
 
-def _button(at: AppTest, label: str):
-    return next(b for b in at.button if b.label == label)
 
 
-def _text(at: AppTest, label: str):
-    return next(t for t in at.text_input if t.label == label)
 
 
 
@@ -266,34 +238,12 @@ def _text(at: AppTest, label: str):
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
 
-def _profile_page():
-    import runpy
-    import sys
-    import types
-    from pathlib import Path as P
-    import streamlit as st
-    root = P.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context as lc
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    auth.current_user = lambda: types.SimpleNamespace(is_admin=bool(st.session_state.get("_admin")), email="a@b.c")
-    auth.current_context = lambda source: lc(source)
-    runpy.run_path(str(root / "web/pages/12_👤_Profile.py"), run_name="__main__")
 
 
 
 
 
 
-def _unsub_page():
-    import runpy
-    import sys
-    from pathlib import Path as P
-    sys.path.insert(0, str(P.cwd()))
-    runpy.run_path(str(P.cwd() / "web/pages/14_✉️_Unsubscribe.py"), run_name="__main__")
 
 
 

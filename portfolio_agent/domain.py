@@ -20,6 +20,8 @@ Design:
 
 from __future__ import annotations
 
+import os
+
 import json
 import math
 import re
@@ -96,12 +98,12 @@ class _DictCompat:
 
 # ── Holding ────────────────────────────────────────────────────────────────────
 
-# The single local owner every request resolves to until multi-user auth exists.
-# Was "local" (a generic placeholder) until this deployment's one real user was
-# named ahead of building registration/login -- see prediction_db.py, user_profile_db.py,
-# restricted_list_db.py, watchlist_db.py, notification_log_db.py, policy_decisions_db.py,
-# and trade_approvals_db.py for the matching one-time backfill of existing "local"-owned rows.
-LOCAL_OWNER = "sumanth_b"
+# The legacy single-operator owner id: the owner that the CLI / batch pipeline and the one-time backfills of pre-multi-user rows
+# (watchlist, restricted list, profile, notifications, ...) resolve to. It is NOT used for web requests: the API takes the owner from the
+# signed-in session (api/security/deps.py; a test enforces that api/ never references LOCAL_OWNER or local_context).
+# Configure it per deployment with APEX_LOCAL_OWNER. It must equal the owner id already stamped on the existing rows (the `owner` of
+# your admin's auth_users row), or that data will not be found. The default is the id this deployment was first created with.
+LOCAL_OWNER = (os.environ.get("APEX_LOCAL_OWNER") or "sumanth_b").strip()
 
 
 # ── Instrument & account taxonomy ──────────────────────────────────────────────

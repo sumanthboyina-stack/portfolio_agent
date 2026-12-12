@@ -508,43 +508,9 @@ def test_backfill_script_dry_run_then_apply(monkeypatch, capsys):
 
 # ── Accounts page renders with the new controls ───────────────────────────────
 
-def _accounts_page():
-    import runpy
-    import sys
-    from pathlib import Path
-    root = Path.cwd()
-    sys.path.insert(0, str(root))
-    import web.auth as auth
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context
-    styles.top_nav = lambda *a, **k: None
-    auth.require_login = lambda: None
-    auth.current_context = lambda source: local_context(source)
-    import streamlit as st
-    import web.components.accounts_panel as panel
-    panel.current_context = auth.current_context
-    st.session_state["portfolio_section"] = "accounts"      # the Accounts & Imports section of the Portfolio page
-    runpy.run_path(str(root / "web/pages/5_💼_Portfolio.py"), run_name="__main__")
 
 
 
 
-def _portfolio_page():
-    import runpy
-    import sys
-    from pathlib import Path
-    root = Path.cwd()
-    sys.path.insert(0, str(root))
-    import streamlit as st
-    import web.auth as auth
-    import portfolio_agent.services.views.portfolio_view as wp
-    import web.styles as styles
-    from portfolio_agent.services.context import local_context
-    styles.top_nav = lambda *a, **k: None
-    st.page_link = lambda *a, **k: None                        # needs a multipage context AppTest doesn't have
-    auth.require_login = lambda: None
-    auth.current_context = lambda source: local_context(source)
-    wp.get_company_names = lambda tickers: {}
-    runpy.run_path(str(root / "web/pages/5_💼_Portfolio.py"), run_name="__main__")
 
 

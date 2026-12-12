@@ -184,7 +184,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     from portfolio_agent.tools.db import update_if_any
     update_if_any(conn, "user_profile", "owner IS NULL", "UPDATE user_profile SET owner = ? WHERE owner IS NULL", (LOCAL_OWNER,))
     # One-time rename: LOCAL_OWNER was the placeholder "local" before this
-    # deployment's single user was named "sumanth_b" ahead of registration/
+    # deployment's single user was named LOCAL_OWNER ahead of registration/
     # login. Idempotent -- a no-op once no row still says "local".
     # Skipped when a LOCAL_OWNER row already exists (UNIQUE(owner) would reject
     # the rename and crash every page load); the stray 'local' row is left alone.

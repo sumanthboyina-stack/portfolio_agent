@@ -27,3 +27,18 @@ def test_api_worker_and_core_never_import_web_or_streamlit():
 def test_core_never_imports_the_web_framework():
     bad = [(str(f.relative_to(ROOT)), m) for f in (ROOT / "portfolio_agent").rglob("*.py") for m in _imports(f) if m in {"fastapi", "starlette"}]
     assert not bad, bad
+
+
+def test_the_api_never_uses_the_single_operator_fallbacks():
+    """local_context() resolves to the one legacy owner. It exists for the CLI / batch pipeline only. A request handler that reached it would act
+    on that owner's data for EVERY member, so nothing under api/ may reference it (the owner comes from the session, via api/security/deps.py)."""
+    import ast
+    hits = []
+    for f in (ROOT / "api").rglob("*.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if (isinstance(n, ast.Name) and n.id in {"local_context", "LOCAL_OWNER"}) or \
+               (isinstance(n, ast.ImportFrom) and any(a.name in {"local_context", "LOCAL_OWNER"} for a in n.names)) or \
+               (isinstance(n, ast.Attribute) and n.attr in {"local_context", "LOCAL_OWNER"}):
+                hits.append(str(f.relative_to(ROOT)))
+                break
+    assert not hits, hits

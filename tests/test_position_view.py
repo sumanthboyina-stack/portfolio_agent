@@ -177,21 +177,6 @@ def test_the_model_cannot_pick_another_owner_through_arguments():
     assert out["view"]["position"]["shares"] == 50.0                          # the server-side owner wins; model-supplied ids are dropped
 
 
-def _capture_card(monkeypatch, ctx):
-    import web.auth as auth
-    import web.chat.rendering as rendering
-    monkeypatch.setattr(auth, "current_context", lambda source: ctx)
-    seen = {"write": [], "warning": [], "caption": [], "metric": []}
-
-    class _Col:
-        def metric(self, label, value):
-            seen["metric"].append((label, value))
-
-    monkeypatch.setattr(rendering.st, "markdown", lambda *a, **k: None)
-    monkeypatch.setattr(rendering.st, "columns", lambda n: [_Col() for _ in range(n)])
-    for kind in ("write", "warning", "caption"):
-        monkeypatch.setattr(rendering.st, kind, lambda msg, _k=kind, **kw: seen[_k].append(msg))
-    return rendering, seen
 
 
 

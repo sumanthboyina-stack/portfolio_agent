@@ -92,7 +92,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
         ("valid_until", "TEXT"),
     ])
     # One-time rename: the single local owner was "user:local" before this
-    # deployment's one user was named "sumanth_b" ahead of registration/login.
+    # deployment's one user was named LOCAL_OWNER ahead of registration/login.
     # Idempotent -- a no-op once no row still says "user:local".
     from portfolio_agent.domain import LOCAL_OWNER
     from portfolio_agent.tools.db import update_if_any
