@@ -3860,6 +3860,10 @@ export interface components {
         OpportunitiesResponse: {
             /** As Of */
             as_of?: string | null;
+            /** Latest */
+            latest?: string | null;
+            /** Available Dates */
+            available_dates?: string[];
             /** Items */
             items: components["schemas"]["OpportunityOut"][];
             /** Withheld */
@@ -6313,6 +6317,8 @@ export interface operations {
         parameters: {
             query?: {
                 top_n?: number;
+                /** @description Show that day's batch (default: the latest) */
+                date?: string | null;
             };
             header?: never;
             path?: never;
@@ -6348,6 +6354,8 @@ export interface operations {
                 limit?: number;
                 /** @description Opaque cursor from a previous page's next_cursor */
                 cursor?: string | null;
+                /** @description Signals of that day (default: the latest) */
+                date?: string | null;
             };
             header?: never;
             path?: never;
@@ -7290,7 +7298,10 @@ export interface operations {
     };
     opportunities_context_api_v1_opportunities_context_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Context for that day's batch (default: the latest) */
+                date?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7304,6 +7315,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OppContextResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

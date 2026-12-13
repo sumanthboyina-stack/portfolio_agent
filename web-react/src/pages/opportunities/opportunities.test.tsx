@@ -46,6 +46,17 @@ const SIG = {
   on_my_watchlist: false,
 };
 
+const DEFAULT_OPPS = (url: string) => {
+  const d = new URL(url, 'http://x').searchParams.get('date');
+  return {
+    as_of: d ?? '2026-12-02',
+    latest: '2026-12-02',
+    available_dates: ['2026-12-02', '2026-12-01'],
+    items: d === '2026-12-01' ? [{ ...OPP, ticker: 'AMD', why: 'older pick' }] : [OPP],
+    withheld: [],
+  };
+};
+
 function setup(
   o: { opps?: unknown; ctx?: unknown; screener?: unknown; oppStatus?: number; onWrite?: () => Response } = {},
 ) {
@@ -59,9 +70,7 @@ function setup(
       if ((init?.method ?? 'GET') !== 'GET') return o.onWrite?.() ?? json({ added: ['NVDA'], warning: null, total: 1 });
       if (url.startsWith('/api/v1/opportunities/context')) return json(o.ctx ?? { items: [CTX_ITEM], watchlist: [] });
       if (url.startsWith('/api/v1/opportunities'))
-        return o.oppStatus
-          ? json({ title: 'x', status: o.oppStatus }, o.oppStatus)
-          : json(o.opps ?? { as_of: '2026-12-02', items: [OPP], withheld: [] });
+        return o.oppStatus ? json({ title: 'x', status: o.oppStatus }, o.oppStatus) : json(o.opps ?? DEFAULT_OPPS(url));
       if (url.startsWith('/api/v1/screener'))
         return json(
           o.screener ?? { signal_date: '2026-12-02', has_universe: true, items: [SIG], next_cursor: null, total: 1 },
@@ -171,5 +180,32 @@ describe('Opportunity Engine', () => {
     expect(opportunityScoreColor(55)).toBe('#D97706');
     expect(opportunityScoreColor(20)).toBe('#DC2626');
     expect(opportunityScoreColor(null)).toBe('#6B7280');
+  });
+});
+
+describe('date picker', () => {
+  it('starts on the latest batch, steps to the previous one and says it is not the latest', async () => {
+    const calls = setup();
+    expect(await screen.findByText(/Strong/)).toBeInTheDocument();
+    const date = screen.getByLabelText('Batch date') as HTMLInputElement;
+    expect(date.value).toBe('2026-12-02');
+    expect(date.max).toBe('2026-12-02');
+    expect(date.min).toBe('2026-12-01');
+    expect(screen.getByRole('button', { name: 'Next batch →' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Latest' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: '← Previous batch' }));
+    expect(await screen.findByText('older pick')).toBeInTheDocument();
+    expect(screen.getByText(/Top Opportunities — 2026-12-01/)).toBeInTheDocument();
+    expect(screen.getByText(/not the latest \(2026-12-02\)/)).toBeInTheDocument();
+    expect(screen.getByText(/as they are now/)).toBeInTheDocument();
+    // all three sections asked for that day
+    for (const path of ['/api/v1/opportunities?', '/api/v1/opportunities/context?', '/api/v1/screener?']) {
+      expect(calls.some((c) => c.url.startsWith(path) && c.url.includes('date=2026-12-01'))).toBe(true);
+    }
+
+    await userEvent.click(screen.getByRole('button', { name: 'Latest' }));
+    expect(await screen.findByText(/Strong/)).toBeInTheDocument();
+    expect(screen.queryByText(/not the latest/)).not.toBeInTheDocument();
   });
 });

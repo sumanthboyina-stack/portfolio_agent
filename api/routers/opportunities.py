@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 
+from datetime import date as date_type
+
 from fastapi import APIRouter, Depends, Query, Request
 
 from api.pagination import cursor_query, fingerprint, limit_query, paginate
@@ -32,11 +34,14 @@ def _weights(holdings: list[dict]) -> dict[str, float]:
 
 
 @router.get("/opportunities", response_model=OpportunitiesResponse)
-def opportunities(top_n: int = Query(8, ge=1, le=15), ctx: RequestContext = Depends(ctx_dep)) -> OpportunitiesResponse:
-    from portfolio_agent.tools.opportunity_engine import get_daily_opportunities, latest_trending_opportunity_date
+def opportunities(top_n: int = Query(8, ge=1, le=15), date: date_type | None = Query(None, description="Show that day's batch (default: the latest)"),
+                  ctx: RequestContext = Depends(ctx_dep)) -> OpportunitiesResponse:
+    from portfolio_agent.tools.opportunity_engine import (
+        get_daily_opportunities, latest_trending_opportunity_date, list_trending_opportunity_dates)
 
     book = [h.to_dict() if hasattr(h, "to_dict") else dict(h) for h in acct_svc.list_holdings_for(ctx)]
-    ranked = get_daily_opportunities(top_n=15, holdings=book)           # judged against THIS owner's book (never the combined one)
+    as_of = date.isoformat() if date else None
+    ranked = get_daily_opportunities(top_n=15, holdings=book, as_of_date=as_of)   # judged against THIS owner's book (never the combined one)
     weights = _weights(book)
     held = {str(h.get("ticker") or "").upper() for h in book if (h.get("shares") or 0) > 0}
     shown: list[OpportunityOut] = []
@@ -53,17 +58,20 @@ def opportunities(top_n: int = Query(8, ge=1, le=15), ctx: RequestContext = Depe
                 weight_pct=weights.get(t), compliance_status=label["status"], actionable=bool(label["cleared"]),
                 note="Needs your own pre-clearance approval before any trade." if label["needs_approval"] else None,
                 why=(str(o["why"])[:1500] if o.get("why") else None)))
-    return OpportunitiesResponse(as_of=latest_trending_opportunity_date(), items=shown, withheld=withheld)
+    latest = latest_trending_opportunity_date()
+    return OpportunitiesResponse(as_of=as_of or latest, latest=latest, available_dates=list_trending_opportunity_dates(),
+                                 items=shown, withheld=withheld)
 
 
 @router.get("/screener", response_model=ScreenerResponse)
 def screener(request: Request, min_score: float = Query(2, ge=0, le=100), limit: int = limit_query(),
-             cursor: str | None = cursor_query(), ctx: RequestContext = Depends(ctx_dep)) -> ScreenerResponse:
+             cursor: str | None = cursor_query(), date: date_type | None = Query(None, description="Signals of that day (default: the latest)"),
+             ctx: RequestContext = Depends(ctx_dep)) -> ScreenerResponse:
     from portfolio_agent.tools.universe_db import get_latest_signal_date, get_signals, has_any_universe_data
     from portfolio_agent.tools.watchlist_db import load_watchlist_tickers_for
 
     has = bool(has_any_universe_data())
-    latest = get_latest_signal_date()
+    latest = date.isoformat() if date else get_latest_signal_date()
     mine = set(load_watchlist_tickers_for(ctx))
     items: list[SignalOut] = []
     for s in (get_signals(latest, min_score=min_score) if latest else []):

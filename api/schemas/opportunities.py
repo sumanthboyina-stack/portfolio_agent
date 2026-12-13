@@ -30,6 +30,8 @@ class WithheldOut(ApiModel):
 
 class OpportunitiesResponse(ApiModel):
     as_of: str | None = Field(None, max_length=20)
+    latest: str | None = Field(None, max_length=20)                      # newest batch date that exists (so the client knows if as_of is older)
+    available_dates: list[str] = Field(default_factory=list, max_length=120)   # batch dates, newest first (date picker bounds / prev-next)
     items: list[OpportunityOut] = Field(max_length=15)
     withheld: list[WithheldOut] = Field(default_factory=list, max_length=15)
 

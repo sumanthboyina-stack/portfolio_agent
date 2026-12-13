@@ -81,3 +81,52 @@ def test_screener_watchlist_flag_is_own_and_paginated(two):
     assert ja["total"] == 3 and len(ja["items"]) == 2 and ja["next_cursor"]
     assert {i["ticker"]: i["on_my_watchlist"] for i in a.get(P + "/screener").json()["items"]}["AAA"] is True
     assert all(not i["on_my_watchlist"] for i in b.get(P + "/screener").json()["items"])
+
+
+def _opp_on(day, ticker, rec="BUY", score=5.0):
+    with _db() as c:
+        c.execute("""INSERT INTO predictions (ticker, created_at, prediction, recommendation, horizon_days, as_of_date, scope, confidence,
+                     composite_score, conviction_score, trigger_type, prediction_role, reasoning)
+                     VALUES (?, datetime('now'), 'x', ?, 21, ?, 'shared_market', 8, ?, 8, 'trending_opportunity', 'champion', 'why')""",
+                  (ticker, rec, day, score))
+        c.commit()
+
+
+def test_date_picker_shows_that_days_batch_and_lists_the_available_days(two):
+    a, _ = two
+    _opp_on("2026-12-08", "NVDA")
+    _opp_on("2026-12-09", "AMD")
+    _opp_on("2026-12-10", "MSFT")
+    latest = a.get(P + "/opportunities").json()
+    assert latest["as_of"] == latest["latest"] == "2026-12-10"
+    assert [i["ticker"] for i in latest["items"]] == ["MSFT"]
+    assert latest["available_dates"] == ["2026-12-10", "2026-12-09", "2026-12-08"]
+    old = a.get(P + "/opportunities?date=2026-12-08").json()
+    assert old["as_of"] == "2026-12-08" and old["latest"] == "2026-12-10"
+    assert [i["ticker"] for i in old["items"]] == ["NVDA"]
+
+
+def test_a_date_with_no_batch_is_an_empty_list_not_the_latest(two):
+    a, _ = two
+    _opp_on("2026-12-10", "MSFT")
+    j = a.get(P + "/opportunities?date=2026-12-05").json()
+    assert j["as_of"] == "2026-12-05" and j["items"] == [] and j["latest"] == "2026-12-10"
+
+
+def test_bad_dates_are_422_and_context_follows_the_date(two):
+    a, _ = two
+    assert a.get(P + "/opportunities?date=yesterday").status_code == 422
+    assert a.get(P + "/opportunities?date=2026-13-45").status_code == 422
+    _opp_on("2026-12-08", "NVDA")
+    _opp_on("2026-12-10", "MSFT")
+    assert {i["ticker"] for i in a.get(P + "/opportunities/context?date=2026-12-08").json()["items"]} == {"NVDA"}
+    assert {i["ticker"] for i in a.get(P + "/opportunities/context").json()["items"]} == {"MSFT"}
+
+
+def test_past_days_still_apply_the_viewers_own_compliance_rules(two):
+    a, b = two
+    _opp_on("2026-12-08", "NVDA")
+    add_restricted("NVDA", "alice insider", "owner-alice")
+    ja, jb = a.get(P + "/opportunities?date=2026-12-08").json(), b.get(P + "/opportunities?date=2026-12-08").json()
+    assert ja["items"] == [] and [w["ticker"] for w in ja["withheld"]] == ["NVDA"]
+    assert [i["ticker"] for i in jb["items"]] == ["NVDA"] and "alice insider" not in b.get(P + "/opportunities?date=2026-12-08").text

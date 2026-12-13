@@ -3,9 +3,10 @@ portfolio-fit / history context. Every read and write is the signed-in owner's o
 
 from __future__ import annotations
 
+from datetime import date as date_type
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from api.errors import BadRequest
 from api.etag import if_match_version, set_etag
@@ -53,9 +54,11 @@ def disclaimer_set(body: DisclaimerSet, version: int = Depends(if_match_version)
 
 
 @router.get("/opportunities/context", response_model=OppContextResponse)
-def opportunities_context(ctx: RequestContext = Depends(ctx_dep)) -> OppContextResponse:
+def opportunities_context(date: date_type | None = Query(None, description="Context for that day's batch (default: the latest)"),
+                          ctx: RequestContext = Depends(ctx_dep)) -> OppContextResponse:
     from portfolio_agent.services import account_service as acct_svc
     from portfolio_agent.tools.opportunity_engine import get_daily_opportunities
 
     book = [h.to_dict() if hasattr(h, "to_dict") else dict(h) for h in acct_svc.list_holdings_for(ctx)]
-    return OppContextResponse(**ppv.opportunity_context(ctx, get_daily_opportunities(top_n=15, holdings=book)))
+    return OppContextResponse(**ppv.opportunity_context(
+        ctx, get_daily_opportunities(top_n=15, holdings=book, as_of_date=date.isoformat() if date else None)))

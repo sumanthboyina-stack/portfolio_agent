@@ -150,3 +150,27 @@
   padding: 5px 10px;
   font-size: 0.8rem;
 }
+
+.oe-datebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+.oe-datebar .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.oe-datebar label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.oe-datebar input[type='date'] {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}

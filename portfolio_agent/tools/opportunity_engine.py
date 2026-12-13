@@ -46,7 +46,19 @@ def latest_trending_opportunity_date() -> str | None:
     return row["d"] if row else None
 
 
-def _latest_trending_opportunity_predictions() -> list[dict]:
+def list_trending_opportunity_dates(limit: int = 90) -> list[str]:
+    """Every as_of_date that has a shared trending_opportunity batch, newest first (at most *limit*). Feeds the Opportunities date picker."""
+    _sc, _sp = scope_clause(SHARED_SCOPES)
+    with db_conn() as conn:
+        rows = conn.execute(
+            f"SELECT DISTINCT as_of_date AS d FROM predictions WHERE trigger_type = 'trending_opportunity' AND {_sc} "
+            f"AND {not_challenger_sql()} AND as_of_date IS NOT NULL ORDER BY d DESC LIMIT ?",
+            (*_sp, int(limit)),
+        ).fetchall()
+    return [r["d"] for r in rows]
+
+
+def _latest_trending_opportunity_predictions(as_of_date: str | None = None) -> list[dict]:
     """One row per ticker (preferring the 21d horizon when present) for the
     most recent as_of_date that has trending_opportunity predictions.
 
@@ -58,7 +70,7 @@ def _latest_trending_opportunity_predictions() -> list[dict]:
     pipeline discovered; it must never surface a private row just because a
     future caller starts stamping trigger_type on one.
     """
-    latest_date = latest_trending_opportunity_date()
+    latest_date = as_of_date or latest_trending_opportunity_date()
     if not latest_date:
         return []
 
@@ -280,7 +292,7 @@ def get_opportunity_history(ticker: str, window_days: int = 30) -> dict:
     }
 
 
-def get_daily_opportunities(top_n: int = 10, holdings: list[dict] | None = None) -> list[dict]:
+def get_daily_opportunities(top_n: int = 10, holdings: list[dict] | None = None, as_of_date: str | None = None) -> list[dict]:
     """
     Rank today's trending_opportunity APEX predictions into a portfolio-aware
     top *top_n* list. Returns [] if the morning batch hasn't produced any
@@ -290,8 +302,9 @@ def get_daily_opportunities(top_n: int = 10, holdings: list[dict] | None = None)
                 composite_score, recommendation, portfolio_impact}
 
     holdings: judge portfolio fit against this book instead of the default one (see _load_conviction_and_holdings).
+    as_of_date: rank that day's batch (YYYY-MM-DD) instead of the latest one. Portfolio fit is still judged against the book as it is now.
     """
-    predictions = _latest_trending_opportunity_predictions()
+    predictions = _latest_trending_opportunity_predictions(as_of_date)
     if not predictions:
         return []
 

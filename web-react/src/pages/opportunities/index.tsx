@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { components } from '@/api/schema';
 import { Alert, Card, ErrorNotice, PageHeader, Spinner } from '@/components/ui';
@@ -165,15 +165,24 @@ function WatchlistButton({
   );
 }
 
-function TopOpportunities({ wl, watch }: { wl: ReturnType<typeof useWatchlistAdd>; watch: Set<string> }) {
+function TopOpportunities({
+  wl,
+  watch,
+  date,
+}: {
+  wl: ReturnType<typeof useWatchlistAdd>;
+  watch: Set<string>;
+  date: string;
+}) {
   const opps = useQuery({
-    queryKey: ['opportunities', 'top'],
-    queryFn: () => api.get<Opps>('/opportunities', { query: { top_n: 10 } }),
+    queryKey: ['opportunities', 'top', date],
+    queryFn: () => api.get<Opps>('/opportunities', { query: { top_n: 10, date: date || undefined } }),
   });
   const ctx = useQuery({
-    queryKey: ['opportunities', 'context'],
-    queryFn: () => api.get<Ctx>('/opportunities/context'),
+    queryKey: ['opportunities', 'context', date],
+    queryFn: () => api.get<Ctx>('/opportunities/context', { query: { date: date || undefined } }),
   });
+  const past = !!opps.data?.latest && !!opps.data.as_of && opps.data.as_of !== opps.data.latest;
   const byTicker = new Map((ctx.data?.items ?? []).map((i) => [i.ticker, i]));
   const atCap = watch.size >= WATCHLIST_CAP;
 
@@ -183,18 +192,33 @@ function TopOpportunities({ wl, watch }: { wl: ReturnType<typeof useWatchlistAdd
   if (items.length === 0) {
     return (
       <Alert kind="info">
-        No opportunities scored yet today — the morning batch generates APEX predictions for trending/screener
-        candidates once per trading day. Check back after the morning run, or see what&apos;s been flagged but not yet
-        analyzed below.
+        {date ? (
+          <>
+            No opportunities were scored on {opps.data?.as_of ?? date} — the morning batch only runs on trading days
+            (and some days produce none). Pick another date or use the previous/next batch buttons.
+          </>
+        ) : (
+          <>
+            No opportunities scored yet today — the morning batch generates APEX predictions for trending/screener
+            candidates once per trading day. Check back after the morning run, or see what&apos;s been flagged but not
+            yet analyzed below.
+          </>
+        )}
       </Alert>
     );
   }
   return (
     <Card className="oe-section">
       <div className="oe-head">
-        <h2 className="card-title">Today&apos;s Top Opportunities</h2>
+        <h2 className="card-title">{past ? `Top Opportunities — ${opps.data?.as_of}` : "Today's Top Opportunities"}</h2>
         <span className="oe-badge" style={{ color: '#2563EB', background: '#EFF6FF' }}>{`${items.length} ranked`}</span>
       </div>
+      {past && (
+        <Alert kind="info">
+          This is the batch from {opps.data?.as_of}, not the latest ({opps.data?.latest}). Picks are ranked against your
+          holdings <strong>as they are now</strong>, not the holdings you had that day.
+        </Alert>
+      )}
       {atCap && <Alert kind="warning">Watchlist is at capacity (70) — remove tickers before promoting more.</Alert>}
       {wl.added && <Alert kind="success">Added {wl.added} to watchlist.</Alert>}
       <ErrorNotice error={wl.error} />
@@ -267,16 +291,18 @@ function Screener({
   wl,
   watch,
   shown,
+  date,
 }: {
   wl: ReturnType<typeof useWatchlistAdd>;
   watch: Set<string>;
   shown: Set<string>;
+  date: string;
 }) {
   const sig = useInfiniteQuery({
-    queryKey: ['screener', 2],
+    queryKey: ['screener', 2, date],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      api.get<Screen>('/screener', { query: { min_score: 2, limit: 200, cursor: pageParam } }),
+      api.get<Screen>('/screener', { query: { min_score: 2, limit: 200, cursor: pageParam, date: date || undefined } }),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const sigItems = sig.data?.pages.flatMap((p) => p.items) ?? [];
@@ -300,6 +326,8 @@ function Screener({
         Universe is cached but no screener signals yet — the morning pipeline runs the screener once per day.
       </p>
     );
+  } else if (date && first && first.total === 0) {
+    body = <p className="muted">No screener signals were recorded for {first.signal_date}.</p>;
   } else {
     // Excludes anything already shown in the ranked picks (already APEX-vetted) and anything already on the watchlist.
     const all = sigItems
@@ -310,7 +338,7 @@ function Screener({
     body = (
       <>
         <p className="muted">
-          {all.length} candidate(s) today · signals as of {first?.signal_date}
+          {all.length} candidate(s) {date ? `on ${first?.signal_date}` : 'today'} · signals as of {first?.signal_date}
         </p>
         <div className="oe-filters">
           <label>
@@ -394,7 +422,9 @@ function Screener({
   return (
     <Card className="oe-section">
       <div className="oe-head">
-        <h2 className="card-title">Also Flagged Today — Not Yet Analyzed</h2>
+        <h2 className="card-title">
+          {date ? `Also Flagged ${date} — Not Yet Analyzed` : 'Also Flagged Today — Not Yet Analyzed'}
+        </h2>
         <span className="oe-badge" style={{ color: '#6B7280', background: '#F9FAFB' }}>
           raw quant screener feed
         </span>
@@ -408,15 +438,74 @@ function Screener({
   );
 }
 
+function DateBar({ date, data, onChange }: { date: string; data: Opps | undefined; onChange: (d: string) => void }) {
+  const dates = data?.available_dates ?? [];
+  const current = data?.as_of ?? date;
+  const i = dates.indexOf(current ?? '');
+  const older = i >= 0 ? dates[i + 1] : dates.find((d) => d < (current ?? ''));
+  const newer = i >= 0 ? (i > 0 ? dates[i - 1] : undefined) : [...dates].reverse().find((d) => d > (current ?? ''));
+  const oldest = dates[dates.length - 1];
+  const latest = data?.latest ?? undefined;
+  return (
+    <div className="oe-datebar controls" role="group" aria-label="Opportunity date">
+      <div className="field">
+        <label htmlFor="oe-date">Batch date</label>
+        <input
+          id="oe-date"
+          type="date"
+          value={current ?? ''}
+          min={oldest}
+          max={latest}
+          onChange={(e) => onChange(e.target.value)}
+          title="Show the opportunities generated on this day (days without a batch are empty)"
+        />
+      </div>
+      <button
+        className="btn small"
+        disabled={!older}
+        onClick={() => older && onChange(older)}
+        title="The previous day that has a batch"
+      >
+        ← Previous batch
+      </button>
+      <button
+        className="btn small"
+        disabled={!newer}
+        onClick={() => newer && onChange(newer)}
+        title="The next day that has a batch"
+      >
+        Next batch →
+      </button>
+      <button className="btn small" disabled={!date || current === latest} onClick={() => onChange('')}>
+        Latest
+      </button>
+      {dates.length > 0 && <span className="muted">{dates.length} batches on record</span>}
+    </div>
+  );
+}
+
 export default function Page() {
+  const [sp, setSp] = useSearchParams();
+  const date = sp.get('date') ?? '';
   const ctx = useQuery({
-    queryKey: ['opportunities', 'context'],
-    queryFn: () => api.get<Ctx>('/opportunities/context'),
+    queryKey: ['opportunities', 'context', date],
+    queryFn: () => api.get<Ctx>('/opportunities/context', { query: { date: date || undefined } }),
   });
   const opps = useQuery({
-    queryKey: ['opportunities', 'top'],
-    queryFn: () => api.get<Opps>('/opportunities', { query: { top_n: 10 } }),
+    queryKey: ['opportunities', 'top', date],
+    queryFn: () => api.get<Opps>('/opportunities', { query: { top_n: 10, date: date || undefined } }),
   });
+  const setDate = (d: string) =>
+    setSp(
+      (p) => {
+        const n = new URLSearchParams(p);
+        // Picking the newest batch is the same as "latest": keep the URL clean.
+        if (!d || d === opps.data?.latest) n.delete('date');
+        else n.set('date', d);
+        return n;
+      },
+      { replace: true },
+    );
   const wl = useWatchlistAdd();
   const watch = new Set(ctx.data?.watchlist ?? []);
   const shown = new Set((opps.data?.items ?? []).map((o) => o.ticker));
@@ -440,8 +529,9 @@ export default function Page() {
         10, ranked and scored against your actual holdings. &quot;Also Flagged Today&quot; is one step earlier — raw
         quant-screener signals that haven&apos;t gotten a full APEX call yet at all.
       </p>
-      <TopOpportunities wl={wl} watch={watch} />
-      <Screener wl={wl} watch={watch} shown={shown} />
+      <DateBar date={date} data={opps.data} onChange={setDate} />
+      <TopOpportunities wl={wl} watch={watch} date={date} />
+      <Screener wl={wl} watch={watch} shown={shown} date={date} />
     </>
   );
 }

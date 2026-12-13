@@ -1582,6 +1582,25 @@
               "default": 8,
               "title": "Top N"
             }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show that day's batch (default: the latest)",
+              "title": "Date"
+            },
+            "description": "Show that day's batch (default: the latest)"
           }
         ],
         "responses": {
@@ -1658,6 +1677,25 @@
               "title": "Cursor"
             },
             "description": "Opaque cursor from a previous page's next_cursor"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Signals of that day (default: the latest)",
+              "title": "Date"
+            },
+            "description": "Signals of that day (default: the latest)"
           }
         ],
         "responses": {
@@ -2842,6 +2880,27 @@
         "tags": ["profile-page"],
         "summary": "Opportunities Context",
         "operationId": "opportunities_context_api_v1_opportunities_context_get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Context for that day's batch (default: the latest)",
+              "title": "Date"
+            },
+            "description": "Context for that day's batch (default: the latest)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2849,6 +2908,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OppContextResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -12522,6 +12591,26 @@
               }
             ],
             "title": "As Of"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "available_dates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 120,
+            "title": "Available Dates"
           },
           "items": {
             "items": {
