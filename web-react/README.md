@@ -1,6 +1,6 @@
 # web-react
 
-The APEX single-page app (React 19, TypeScript strict, Vite). It replaces the Streamlit pages in `web/` one page at a time (Phase 9).
+The APEX single-page app (React 19, TypeScript strict, Vite). It is the only front end (the old Streamlit app has been removed).
 
 ```bash
 npm install

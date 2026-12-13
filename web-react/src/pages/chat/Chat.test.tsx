@@ -9,7 +9,9 @@ import { ApiError } from '@/api/errors';
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 const page = (items: unknown[]) => ({ items, next_cursor: null, total: items.length });
-const today = new Date().toISOString().slice(0, 10);
+// Local calendar date (the page groups by local time; toISOString() is UTC and flips a day in the evening).
+const _n = new Date();
+const today = `${_n.getFullYear()}-${String(_n.getMonth() + 1).padStart(2, '0')}-${String(_n.getDate()).padStart(2, '0')}`;
 const SESSIONS = [
   {
     id: 's1',
