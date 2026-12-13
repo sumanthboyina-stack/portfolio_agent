@@ -35,6 +35,11 @@ Task -> model mapping (in priority order, as built in FAILOVER_CHAINS):
             o3 doesn't support temperature != 1 — call sites that may hit it pass
             litellm's drop_params=True rather than special-casing the model.
 
+NVIDIA NIM (NV-, only when NVIDIA_NIM_API_KEY is set; extra failover capacity AFTER the existing models):
+  triage / flash / fast    ... -> CF-* -> NV-Nemotron-Super-VL-120B -> NV-Nemotron-Lightning-30B -> (OR-Nemotron-Nano) -> GPT-4o-mini -> GPT-4o
+  analyst / reasoning      ... -> OR-Grok-4.3 -> NV-Nemotron-Ultra-550B -> NV-Kimi-K3.1-Pro -> Mistral-Large -> Magistral-Medium
+  The two high-reasoning NV models are also in the APEX registry (apex_dual_run.APEX_MODELS) for champion / fallback / challenger / pool.
+
 OpenRouter (OR): gateway to 300+ models via single key (OPENROUTER_API_KEY).
   High-reasoning (analyst/reasoning): OR-Claude-Opus-4.8, OR-Qwen3.7-Max, OR-Grok-4.3
   Free/cheap (triage/flash):           OR-Nemotron-Nano (free)
@@ -118,6 +123,35 @@ _CF_LOW: list[tuple[str, str, str]] = ([
     (_CF_MISTRAL_SMALL, "cloudflare", "CF-Mistral-Small-3.1"),
 ] if _CLOUDFLARE_READY else [])
 
+# NVIDIA NIM (build.nvidia.com; NVIDIA_NIM_API_KEY, the secret that starts "nvapi-"). litellm provider prefix: nvidia_nim/<org>/<model>.
+# Additional models alongside the existing ones, placed by reasoning level:
+#   higher reasoning -> analyst / reasoning chains and the APEX registry (apex_dual_run.APEX_MODELS): Nemotron Ultra, Kimi K3.1 Pro
+#   lower reasoning  -> triage / flash / fast chains only, never APEX: Nemotron Super VL (12B active, the GPT-OSS-120B class), Lightning
+# They join the chains only when the key is set (like Cloudflare), AFTER the existing models: extra failover capacity, not the first choice.
+# ⚠ The build.nvidia.com key is a trial/testing key (rate-limited, expires 2027-06-13). `python -m scripts.check_nvidia_models` verifies the ids.
+_NV_NEMOTRON_ULTRA     = "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+_NV_KIMI_K31_PRO       = "nvidia_nim/moonshotai/kimi-k3.1-pro"
+_NV_NEMOTRON_SUPER_VL  = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
+_NV_NEMOTRON_LIGHTNING = "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b"
+NVIDIA_HIGH_MODELS: list[tuple[str, str, str]] = [
+    (_NV_NEMOTRON_ULTRA, "nvidia_nim", "NV-Nemotron-Ultra-550B"),
+    (_NV_KIMI_K31_PRO,   "nvidia_nim", "NV-Kimi-K3.1-Pro"),
+]
+NVIDIA_LOW_MODELS: list[tuple[str, str, str]] = [
+    (_NV_NEMOTRON_SUPER_VL,  "nvidia_nim", "NV-Nemotron-Super-VL-120B"),
+    (_NV_NEMOTRON_LIGHTNING, "nvidia_nim", "NV-Nemotron-Lightning-30B"),
+]
+NVIDIA_MODELS = NVIDIA_HIGH_MODELS + NVIDIA_LOW_MODELS
+
+
+def _nvidia_entries(ready: bool) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """(low-reasoning entries, high-reasoning entries) for the failover chains: both empty unless the NVIDIA key is set."""
+    return (list(NVIDIA_LOW_MODELS), list(NVIDIA_HIGH_MODELS)) if ready else ([], [])
+
+
+_NVIDIA_READY = bool(os.environ.get("NVIDIA_NIM_API_KEY", "").strip())
+_NV_LOW, _NV_HIGH = _nvidia_entries(_NVIDIA_READY)
+
 # ── OpenRouter model IDs (prefix: openrouter/<provider>/<model>) ──────────────
 # High-reasoning — for analyst / reasoning (APEX) chains
 _OR_CLAUDE_OPUS48  = "openrouter/anthropic/claude-opus-4.8"          # $5/$25/M; most capable Claude
@@ -184,6 +218,7 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
         (_MISTRAL_SMALL,     "mistral",     "Mistral-Small"),
         (_MINISTRAL_8B,      "mistral",     "Ministral-8B"),
         *_CF_LOW,
+        *_NV_LOW,
         (_OR_NEMOTRON_FREE,  "openrouter",  "OR-Nemotron-Nano"),
         # OR-Granite-4.1-8B removed: 404, no provider serves it any more on OpenRouter (20261029)
         # OR-Laguna-M.1 removed: 5–10 min stalls (20260622)
@@ -198,6 +233,7 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
         (_MISTRAL_SMALL,     "mistral",     "Mistral-Small"),
         (_MINISTRAL_8B,      "mistral",     "Ministral-8B"),
         *_CF_LOW,
+        *_NV_LOW,
         (_OR_NEMOTRON_FREE,  "openrouter",  "OR-Nemotron-Nano"),
         # OR-Granite-4.1-8B removed: 404, no longer on OpenRouter (20261029)
         # OR-Laguna-M.1 removed: 5–10 min stalls.
@@ -213,6 +249,7 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
         (_MISTRAL_SMALL,     "mistral",     "Mistral-Small"),
         (_MINISTRAL_8B,      "mistral",     "Ministral-8B"),
         *_CF_LOW,
+        *_NV_LOW,
         # OR-Ring-2.6-1T removed: no longer listed on OpenRouter (20261029)
         # OR-Laguna-M.1 removed: caused multi-minute stalls in batch runs
         # ── Paid last resort (only reached when all free/cheap models are exhausted) ──
@@ -228,6 +265,7 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
         (_OR_CLAUDE_OPUS48,  "openrouter",  "OR-Claude-Opus-4.8"),
         (_OR_QWEN37_MAX,     "openrouter",  "OR-Qwen3.7-Max"),
         (_OR_GROK43,         "openrouter",  "OR-Grok-4.3"),
+        *_NV_HIGH,           # NVIDIA NIM Ultra / Kimi K3.1 Pro (only when NVIDIA_NIM_API_KEY is set)
         # OR-Mistral-Med-3.5 removed: no longer listed on OpenRouter (20261029)
         (_MISTRAL_LARGE,     "mistral",     "Mistral-Large"),         # last: the current key's tier does not include it (20261030)
         (_MAGISTRAL_MEDIUM,  "mistral",     "Magistral-Medium"),
@@ -245,6 +283,7 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
         (_OR_CLAUDE_OPUS48, "openrouter",  "OR-Claude-Opus-4.8"),
         (_OR_QWEN37_MAX,    "openrouter",  "OR-Qwen3.7-Max"),
         (_OR_GROK43,        "openrouter",  "OR-Grok-4.3"),
+        *_NV_HIGH,          # NVIDIA NIM Ultra / Kimi K3.1 Pro (only when NVIDIA_NIM_API_KEY is set)
         # OR-Mistral-Med-3.5 removed: no longer listed on OpenRouter (20261029)
         (_MISTRAL_LARGE,    "mistral",     "Mistral-Large"),
         (_MAGISTRAL_MEDIUM, "mistral",     "Magistral-Medium"),
@@ -276,6 +315,7 @@ _PROVIDER_DOMAINS = (
     "api.deepseek.com",
     "api.mistral.ai",
     "api.cloudflare.com",
+    "integrate.api.nvidia.com",
 )
 
 

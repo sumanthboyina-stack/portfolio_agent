@@ -48,7 +48,7 @@ import litellm
 from portfolio_agent.log import get_logger as _get_logger
 from portfolio_agent._models import (
     _SONNET, _GPT_4O, _GPT_5, _O3, _DEEPSEEK_CHAT, _MISTRAL_LARGE, _MAGISTRAL_MEDIUM,
-    _OR_GROK43, _OR_QWEN37_MAX,
+    _OR_GROK43, _OR_QWEN37_MAX, NVIDIA_HIGH_MODELS,
     _is_failover_error,
 )
 from portfolio_agent.tools.prediction_db import ROLE_CHALLENGER, ROLE_CHAMPION, ROLE_FALLBACK
@@ -71,6 +71,7 @@ APEX_MODELS: list[tuple[str, str, str]] = [
     (_MAGISTRAL_MEDIUM, "mistral", "Magistral-Medium"),
     (_OR_GROK43, "openrouter", "OR-Grok-4.3"),            # xAI, via OpenRouter
     (_OR_QWEN37_MAX, "openrouter", "OR-Qwen3.7-Max"),     # Alibaba, via OpenRouter
+    *NVIDIA_HIGH_MODELS,                                  # NVIDIA NIM (NVIDIA_NIM_API_KEY): Nemotron Ultra, Kimi K3.1 Pro
 ]
 _MODELS_BY_LABEL: dict[str, tuple[str, str, str]] = {label: (mid, prov, label) for mid, prov, label in APEX_MODELS}
 

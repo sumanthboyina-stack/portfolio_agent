@@ -10,7 +10,8 @@ Usage:
     python -m scripts.apex_models --challenger none                 # challenger off
 
 A pool needs at least two different models. The draw is a hash of (ticker, date): random across tickers, the same for one ticker all day.
-Model labels: Claude-Sonnet, GPT-4o, GPT-5, o3, DeepSeek-Chat. Keys live in .env (OPENAI_API_KEY, DEEPSEEK_API_KEY, ANTHROPIC_API_KEY).
+Model labels: Claude-Sonnet, GPT-4o, GPT-5, o3, DeepSeek-Chat, NV-Nemotron-Ultra-550B, NV-Kimi-K3.1-Pro (and more, see README).
+Keys live in .env (OPENAI_API_KEY, DEEPSEEK_API_KEY, ANTHROPIC_API_KEY, NVIDIA_NIM_API_KEY).
 """
 from __future__ import annotations
 
@@ -25,7 +26,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-_KEY_FOR = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "deepseek": "DEEPSEEK_API_KEY"}
+_KEY_FOR = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "deepseek": "DEEPSEEK_API_KEY",
+            "nvidia_nim": "NVIDIA_NIM_API_KEY"}
 
 
 def _show() -> None:

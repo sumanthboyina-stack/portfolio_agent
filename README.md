@@ -53,6 +53,7 @@ Copy `.env.example` to `.env` and fill in the values you want to use. Keys marke
 | `EDGAR_USER_AGENT` | Recommended | SEC EDGAR filing pull (`Firstname Lastname email@domain.com` format). If unset, EDGAR requests are still sent with a placeholder contact string read once at import, so set it for SEC fair-access compliance. (N-PORT fund data has no fallback: without it that source reports `NPORT_NOT_CONFIGURED`.) |
 | `MISTRAL_API_KEY` | Optional | Mistral. Lower-reasoning models (`Mistral-Small`, `Ministral-8B`) sit in the news / fundamentals / research / clearance / technical chains; higher-reasoning models (`Mistral-Large`, `Magistral-Medium`) are APEX prediction models and last in the analyst / reasoning chains. A free-tier key may not include Large / Medium / Magistral ("not available in your subscription tier") or rate-limits them; those then fail over to the next model |
 | `DEEPSEEK_API_KEY` | Optional | DeepSeek (`DeepSeek-Chat`) — an APEX prediction model, usable in the random pool or as a fallback/challenger. Get a key and add credit at [platform.deepseek.com](https://platform.deepseek.com/). Without credit the API answers "Insufficient Balance" and APEX falls back to the next model |
+| `NVIDIA_NIM_API_KEY` | Optional | NVIDIA NIM ([build.nvidia.com](https://build.nvidia.com)): the `nvapi-…` secret, not the key's UUID. Adds Nemotron Ultra / Kimi K3.1 Pro (higher reasoning: analyst and reasoning chains, and selectable APEX models) and Nemotron Super VL / Lightning (lower reasoning: triage, flash and fast chains). They join the chains only when this is set, after the existing models. Verify with `python -m scripts.check_nvidia_models`. The build.nvidia.com key is a trial key (rate limited, expires 2027-06-13) |
 | `GROQ_API_KEY` | Optional | Additional model provider in the multi-model failover chain |
 | `GOOGLE_API_KEY` / `GEMINI_API_KEY` | Optional | Not used: no current failover chain contains a Gemini model (see [Batch pipeline phases](#batch-pipeline-phases-fundamentals-research-news)) |
 | `OPENROUTER_API_KEY` | Optional | Multi-provider routing via LiteLLM |
@@ -209,7 +210,7 @@ APEX uses one **champion** model for every prediction, so the validation record 
 | `apex_selection_mode` | `champion` | `champion` = one fixed model for everything; `random_pool` = each ticker draws one model from `apex_random_pool` |
 | `apex_random_pool` | `["GPT-5", "DeepSeek-Chat"]` | The models a ticker can draw in `random_pool` mode (at least 2 different ones) |
 
-Model labels: `Claude-Sonnet`, `GPT-4o`, `GPT-5`, `o3`, `DeepSeek-Chat` (DeepSeek's API, `DEEPSEEK_API_KEY`), `Mistral-Large` and `Magistral-Medium` (`MISTRAL_API_KEY`), plus the OpenRouter labels `OR-Grok-4.3` and `OR-Qwen3.7-Max`. The defaults live in `portfolio_agent/tools/apex_dual_run.py`.
+Model labels: `Claude-Sonnet`, `GPT-4o`, `GPT-5`, `o3`, `NV-Nemotron-Ultra-550B` and `NV-Kimi-K3.1-Pro` (NVIDIA NIM, `NVIDIA_NIM_API_KEY`), `DeepSeek-Chat` (DeepSeek's API, `DEEPSEEK_API_KEY`), `Mistral-Large` and `Magistral-Medium` (`MISTRAL_API_KEY`), plus the OpenRouter labels `OR-Grok-4.3` and `OR-Qwen3.7-Max`. The defaults live in `portfolio_agent/tools/apex_dual_run.py`.
 
 **Random pool (OpenAI or DeepSeek).** With `apex_selection_mode = random_pool`, each ticker's prediction is made by **one** model drawn from the pool, not by all of them. The draw is a hash of (ticker, date): random across tickers (about half each for two models), but the same ticker gets the same model all day, so a re-run or a second horizon never flips it. The drawn model is that run's champion (`prediction_role = champion`, `model_name` records which); the other pool members and then `apex_fallback_models` follow in order if it fails. A model whose account is out of credit (or that fails authentication or its subscription tier) is marked dead for 600 seconds and skipped as a draw instead of failing on every ticker that would have drawn it. A model that is rate-limited (HTTP 429) is skipped for 90 seconds. A batch run whose APEX phase mostly failed (at least 5 tickers, half or more failed) finishes as `degraded` ("Finished with failures" on the Schedule page) and notifies every portfolio owner once. The configured `apex_champion_model` is ignored while the pool is on. Predictions from different models share one validation record, so compare them on Validation QA → Models rather than reading the combined number as one model's skill.
 
@@ -230,10 +231,10 @@ Which model ran and why is logged with `event_type` `apex_model_plan` (once per 
 
 These phases use a multi-model failover chain per tier (`portfolio_agent/_models.py`, `FAILOVER_CHAINS`). Models are tried in order until one succeeds:
 
-- **triage** (news) and **flash** (fundamentals, research): Groq GPT-OSS-120B → Groq GPT-OSS-20B → Mistral-Small → Ministral-8B → Cloudflare low-tier models → OR-Nemotron-Nano → GPT-4o-mini → GPT-4o
+- **triage** (news) and **flash** (fundamentals, research): Groq GPT-OSS-120B → Groq GPT-OSS-20B → Mistral-Small → Ministral-8B → Cloudflare low-tier models → NV-Nemotron-Super-VL-120B → NV-Nemotron-Lightning-30B *(NVIDIA key set)* → OR-Nemotron-Nano → GPT-4o-mini → GPT-4o
 - **fast** (clearance): the same chain without OR-Nemotron-Nano
-- **analyst** (macro, risk): GPT-5 → o3 → OR-Claude-Opus-4.8 → OR-Qwen3.7-Max → OR-Grok-4.3 → Mistral-Large → Magistral-Medium
-- **reasoning** (interactive APEX and synthesis): Claude-Sonnet → GPT-5 → o3 → the OpenRouter and Mistral high-reasoning models
+- **analyst** (macro, risk): GPT-5 → o3 → OR-Claude-Opus-4.8 → OR-Qwen3.7-Max → OR-Grok-4.3 → NV-Nemotron-Ultra-550B → NV-Kimi-K3.1-Pro *(NVIDIA key set)* → Mistral-Large → Magistral-Medium
+- **reasoning** (interactive APEX and synthesis): Claude-Sonnet → GPT-5 → o3 → the OpenRouter, NVIDIA (when keyed) and Mistral high-reasoning models
 
 No batch tier contains a Gemini or Claude model. A model is not skipped for lack of a key: it fails and the next one is tried (an authentication error counts as a failure). The macro snapshot, dynamic weight computation, short interest trend computation, and validation are fully deterministic — no LLM is involved.
 
