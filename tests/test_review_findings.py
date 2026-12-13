@@ -189,6 +189,7 @@ def test_scoring_snapshot_excludes_private_rows_even_without_a_trigger_type():
 # ── Findings 1 & 2: guardrail caps reach composite_score; raw conviction preserved for mining ──
 
 def _fake_apex_pipeline(monkeypatch, *, composite_score, conviction_score, has_news=False, trailing_10d=None):
+    monkeypatch.setattr(pdb, "is_trading_day", lambda d: True)   # the daily step skips weekends; these tests are not about the calendar
     from portfolio_agent.tools import market_context as market_context_mod
     from portfolio_agent.tools import reasoning_tools as rt_mod
     monkeypatch.setattr(market_context_mod, "default_loaders",

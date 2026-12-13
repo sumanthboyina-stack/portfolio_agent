@@ -101,6 +101,9 @@ def _fake_loaders(**over):
 def _patch_apex_pipeline(monkeypatch, *, recommendation="BUY"):
     """Stub every network/LLM boundary _run_daily_apex touches so it runs
     fast and deterministically end to end."""
+    # The daily APEX step skips weekends/holidays; these tests are about WHICH rows it writes, not about the calendar, so they must pass
+    # on any day of the week (they used to fail every Saturday and Sunday).
+    monkeypatch.setattr(pdb, "is_trading_day", lambda d: True)
     monkeypatch.setattr(market_context_mod, "default_loaders", lambda: _fake_loaders())
     monkeypatch.setattr(rt_mod, "get_macro_snapshot", lambda: '{"vix": 20.0}')
 

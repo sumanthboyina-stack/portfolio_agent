@@ -10,6 +10,9 @@ import pytest
 
 # Tests assume the original owner id whatever the developer's shell exports.
 os.environ["APEX_LOCAL_OWNER"] = "sumanth_b"
+# Which optional model providers join the failover chains depends on keys in a developer's .env; tests must not. (load_dotenv never overrides a
+# variable that is already set, even to "".)
+os.environ["NVIDIA_NIM_API_KEY"] = ""
 
 # SAFETY NET: the default database for the WHOLE test session is a throwaway file, set before any test runs. Individual tests
 # still point DB_PATH at their own tmp file; but if one ever undoes that (monkeypatch.undo(), a fixture mistake), it falls back
@@ -39,10 +42,9 @@ def _no_real_network(monkeypatch):
 
     def _origin() -> str:
         import traceback
-        for fr in reversed(traceback.extract_stack()):
-            if "/portfolio_agent/" in fr.filename or "/api/" in fr.filename or "/worker/" in fr.filename:
-                return f" (from {fr.filename.split('portfolio-agent/')[-1]}:{fr.lineno})"
-        return ""
+        frames = [f"{fr.filename.split('portfolio-agent/')[-1]}:{fr.lineno}" for fr in traceback.extract_stack()
+                  if "/portfolio_agent/" in fr.filename or "/api/" in fr.filename or "/worker/" in fr.filename]
+        return f" (from {' <- '.join(reversed(frames[-4:]))})" if frames else ""
     real_connect, real_connect_ex, real_gai = socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo
 
     def _check(address):
@@ -81,7 +83,7 @@ def _no_real_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_live_market_data(monkeypatch):
+def _no_live_market_data(monkeypatch, tmp_path):
     """
     Yahoo (yfinance) and the news RSS feeds are the network calls most code paths can reach without meaning to (a price refresh, a news
     tool, a benchmark). Unless a test patches them itself (a later monkeypatch wins over this one), they return NOTHING, like an outage:
@@ -98,6 +100,26 @@ def _no_live_market_data(monkeypatch):
     monkeypatch.setattr(yf.Ticker, "news", property(lambda self: []))
     monkeypatch.setattr(yf, "Search", lambda *a, **k: SimpleNamespace(quotes=[], news=[]))
     monkeypatch.setattr(feedparser, "parse", lambda *a, **k: feedparser.FeedParserDict(entries=[], feed={}, bozo=1))
+    try:
+        import ddgs
+        monkeypatch.setattr(ddgs.DDGS, "text", lambda self, *a, **k: [])      # the chat web_search tool: no results, like an outage
+    except ImportError:
+        pass
+    # FRED is only called when FRED_API_KEY is set (a developer's .env); a test must not depend on that either way. Without a key every
+    # FRED helper returns {"error": "FRED_API_KEY not configured"}, the same as an outage.
+    from portfolio_agent.macro import fred_client
+    monkeypatch.setattr(fred_client, "_API_KEY", "")
+    fred_client._cache.clear()
+    # The SEC ticker->name / ticker->CIK loaders cache into the REAL data/ folder and go online once that file is stale (that is why
+    # data/sec_name_cache.json kept showing up as modified). Point them at fresh, empty, throw-away caches: no network, no writes to data/.
+    from portfolio_agent.tools import company_names, edgar_check
+    for mod, attr, fname in ((company_names, "_NAME_CACHE_PATH", "sec_name_cache.json"), (edgar_check, "_CIK_CACHE_PATH", "sec_cik_cache.json")):
+        f = tmp_path / fname
+        f.write_text("{}")
+        monkeypatch.setattr(mod, attr, f)
+        monkeypatch.setattr(mod, "_DATA_DIR", tmp_path)
+    monkeypatch.setattr(company_names, "_mem_cache", None)
+    monkeypatch.setattr(company_names, "_mem_cache_loaded_at", 0.0)
 
 
 @pytest.fixture(autouse=True)
