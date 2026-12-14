@@ -106,14 +106,22 @@ export function Login() {
             </button>
           </div>
           <p className="fine">Private workspace — access is by invitation only</p>
-          <details className="fine" style={{ maxWidth: 560, margin: '14px auto 0', textAlign: 'left' }} data-testid="data-handling">
+          <details
+            className="fine"
+            style={{ maxWidth: 560, margin: '14px auto 0', textAlign: 'left' }}
+            data-testid="data-handling"
+          >
             <summary style={{ cursor: 'pointer', textAlign: 'center' }}>How your data is handled</summary>
             <ul style={{ margin: '10px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>
-              <li>Your holdings, accounts and settings are stored on a server run by the administrator, who has technical access to that server. Other members cannot see your data.</li>
               <li>
-                AI features (chat, news analysis, statement import) send some of your data to third-party AI model providers: your questions,
-                tickers, positions and the figures a chat answer needs. Uploaded statements are stripped of SSNs, emails, phone numbers,
-                addresses, names and full account numbers first, and the file name is never sent.
+                Your holdings, accounts and settings are stored on a server run by the administrator, who has technical
+                access to that server. Other members cannot see your data.
+              </li>
+              <li>
+                AI features (chat, news analysis, statement import) send some of your data to third-party AI model
+                providers: your questions, tickers, positions and the figures a chat answer needs. Uploaded statements
+                are stripped of SSNs, emails, phone numbers, addresses, names and full account numbers first, and the
+                file name is never sent.
               </li>
               <li>Account numbers are shown masked (last four digits) everywhere in the app.</li>
               <li>Forecasts are research output, not investment advice.</li>

@@ -9299,6 +9299,41 @@
         ],
         "title": "DrillRow"
       },
+      "DroppedOut": {
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Ticker"
+          },
+          "prev_rank": {
+            "type": "integer",
+            "title": "Prev Rank"
+          },
+          "now": {
+            "type": "string",
+            "enum": ["no_longer_qualifies", "ranked_lower", "not_scored"],
+            "title": "Now"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["ticker", "prev_rank", "now"],
+        "title": "DroppedOut",
+        "description": "In the previous batch's list, not in this one."
+      },
       "EdgeOut": {
         "properties": {
           "accuracy": {
@@ -12627,6 +12662,26 @@
             "type": "array",
             "maxItems": 15,
             "title": "Withheld"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedOut"
+            },
+            "type": "array",
+            "maxItems": 15,
+            "title": "Dropped"
           }
         },
         "additionalProperties": false,
@@ -12740,6 +12795,57 @@
               }
             ],
             "title": "Why"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["new", "continuing", "returning"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          },
+          "streak": {
+            "type": "integer",
+            "title": "Streak",
+            "default": 0
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "prev_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Rank"
+          },
+          "rank_change": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank Change"
           }
         },
         "additionalProperties": false,

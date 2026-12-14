@@ -174,3 +174,43 @@
   border-radius: 6px;
   font: inherit;
 }
+
+.oe-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.oe-chip.new {
+  color: #15803d;
+  background: #dcfce7;
+}
+.oe-chip.ret {
+  color: #b45309;
+  background: #fef3c7;
+}
+.oe-chip.cont {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+.oe-chip.up {
+  color: #15803d;
+  background: #f0fdf4;
+}
+.oe-chip.down {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.oe-chip.flat {
+  color: #64748b;
+  background: #f1f5f9;
+}
+.oe-dropped {
+  font-size: 13px;
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+  color: #334155;
+}

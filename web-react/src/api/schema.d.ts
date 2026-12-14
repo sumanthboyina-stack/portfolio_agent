@@ -2890,6 +2890,23 @@ export interface components {
             /** Snapshot News Score */
             snapshot_news_score?: number | null;
         };
+        /**
+         * DroppedOut
+         * @description In the previous batch's list, not in this one.
+         */
+        DroppedOut: {
+            /** Ticker */
+            ticker: string;
+            /** Prev Rank */
+            prev_rank: number;
+            /**
+             * Now
+             * @enum {string}
+             */
+            now: "no_longer_qualifies" | "ranked_lower" | "not_scored";
+            /** Recommendation */
+            recommendation?: string | null;
+        };
         /** EdgeOut */
         EdgeOut: {
             /** Accuracy */
@@ -3868,6 +3885,10 @@ export interface components {
             items: components["schemas"]["OpportunityOut"][];
             /** Withheld */
             withheld?: components["schemas"]["WithheldOut"][];
+            /** Previous */
+            previous?: string | null;
+            /** Dropped */
+            dropped?: components["schemas"]["DroppedOut"][];
         };
         /** OpportunityOut */
         OpportunityOut: {
@@ -3901,6 +3922,19 @@ export interface components {
             note?: string | null;
             /** Why */
             why?: string | null;
+            /** Trend */
+            trend?: ("new" | "continuing" | "returning") | null;
+            /**
+             * Streak
+             * @default 0
+             */
+            streak: number;
+            /** Last Seen */
+            last_seen?: string | null;
+            /** Prev Rank */
+            prev_rank?: number | null;
+            /** Rank Change */
+            rank_change?: number | null;
         };
         /** OutcomeRow */
         OutcomeRow: {

@@ -119,6 +119,79 @@ function History({ c }: { c: CtxItem | undefined }) {
   return <div className="oe-hist">{parts.flatMap((p, i) => (i === 0 ? [p] : [' · ', p]))}</div>;
 }
 
+function Trend({ o, previous }: { o: Opp; previous: string | null | undefined }) {
+  if (!o.trend) return null;
+  const since = previous ? ` Compared with the previous batch (${previous}).` : '';
+  const chips: React.ReactNode[] = [];
+  if (o.trend === 'new') {
+    chips.push(
+      <span key="t" className="oe-chip new" title={`Not flagged as BUY/WATCH in any of the last 30 batches.${since}`}>
+        NEW
+      </span>,
+    );
+  } else if (o.trend === 'returning') {
+    chips.push(
+      <span key="t" className="oe-chip ret" title={`Flagged before, but not in the previous batch.${since}`}>
+        returning · last seen {o.last_seen}
+      </span>,
+    );
+  } else {
+    chips.push(
+      <span
+        key="t"
+        className="oe-chip cont"
+        title={`Qualified as BUY/WATCH in ${o.streak} batches in a row (up to 30 looked back).${since}`}
+      >
+        {o.streak} batches in a row
+      </span>,
+    );
+  }
+  if (o.rank_change != null && o.rank_change !== 0) {
+    const up = o.rank_change > 0;
+    chips.push(
+      <span
+        key="r"
+        className={`oe-chip ${up ? 'up' : 'down'}`}
+        title={`Was #${o.prev_rank} in the previous batch, #${o.rank} now.`}
+      >
+        {up ? '▲' : '▼'} {Math.abs(o.rank_change)}
+      </span>,
+    );
+  } else if (o.rank_change === 0) {
+    chips.push(
+      <span key="r" className="oe-chip flat" title={`Same place as the previous batch (#${o.prev_rank}).`}>
+        = #{o.prev_rank}
+      </span>,
+    );
+  }
+  return <>{chips}</>;
+}
+
+const DROP_TEXT: Record<string, string> = {
+  no_longer_qualifies: 'no longer a BUY/WATCH',
+  ranked_lower: 'still qualifies, ranked lower',
+  not_scored: 'not in this batch',
+};
+
+function Dropped({ items, previous }: { items: Opps['dropped']; previous: string | null | undefined }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="oe-dropped" data-testid="dropped">
+      <strong>Dropped since {previous}:</strong>{' '}
+      {items.map((d, i) => (
+        <span key={d.ticker}>
+          {i > 0 && ' · '}
+          {d.ticker}{' '}
+          <span className="muted">
+            (was #{d.prev_rank}, {DROP_TEXT[d.now]}
+            {d.recommendation && d.now === 'no_longer_qualifies' ? ` — now ${d.recommendation}` : ''})
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function useWatchlistAdd() {
   const qc = useQueryClient();
   const [added, setAdded] = useState<string | null>(null);
@@ -222,6 +295,7 @@ function TopOpportunities({
       {atCap && <Alert kind="warning">Watchlist is at capacity (70) — remove tickers before promoting more.</Alert>}
       {wl.added && <Alert kind="success">Added {wl.added} to watchlist.</Alert>}
       <ErrorNotice error={wl.error} />
+      <Dropped items={opps.data?.dropped} previous={opps.data?.previous} />
       {items.map((o: Opp) => {
         const style = (o.call && CALL_STYLE[o.call]) || NEUTRAL_CALL;
         const c = byTicker.get(o.ticker);
@@ -241,6 +315,7 @@ function TopOpportunities({
                 >
                   score {o.opportunity_score ?? '—'}
                 </div>
+                <Trend o={o} previous={opps.data?.previous} />
                 {o.already_held && (
                   <span className="muted">held{o.weight_pct != null ? ` · ${o.weight_pct.toFixed(2)}%` : ''}</span>
                 )}

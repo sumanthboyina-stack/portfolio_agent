@@ -130,3 +130,65 @@ def test_past_days_still_apply_the_viewers_own_compliance_rules(two):
     ja, jb = a.get(P + "/opportunities?date=2026-12-08").json(), b.get(P + "/opportunities?date=2026-12-08").json()
     assert ja["items"] == [] and [w["ticker"] for w in ja["withheld"]] == ["NVDA"]
     assert [i["ticker"] for i in jb["items"]] == ["NVDA"] and "alice insider" not in b.get(P + "/opportunities?date=2026-12-08").text
+
+
+def _trend_fixture():
+    for t, r, s in (("AAA", "BUY", 5.0), ("OLD", "BUY", 6.0)):
+        _opp_on("2026-12-07", t, r, s)
+    _opp_on("2026-12-08", "AAA", "BUY", 5.0)
+    for t, r, s in (("BBB", "BUY", 6.0), ("DROP1", "BUY", 5.5), ("LOWR", "BUY", 5.0)):
+        _opp_on("2026-12-09", t, r, s)
+    for t, r, s in (("AAA", "BUY", 7.0), ("BBB", "BUY", 6.0), ("NEW1", "BUY", 5.8), ("DROP1", "SELL", 5.5), ("LOWR", "BUY", 4.0)):
+        _opp_on("2026-12-10", t, r, s)
+
+
+def test_each_pick_says_how_it_relates_to_earlier_batches(two):
+    a, _ = two
+    _trend_fixture()
+    j = a.get(P + "/opportunities?top_n=3").json()
+    assert j["previous"] == "2026-12-09"
+    by = {i["ticker"]: i for i in j["items"]}
+    assert [i["ticker"] for i in j["items"]] == ["AAA", "BBB", "NEW1"]
+    # AAA qualified on 12-07 and 12-08, skipped 12-09 → returning, last seen 12-08, streak restarts at 1.
+    assert (by["AAA"]["trend"], by["AAA"]["streak"], by["AAA"]["last_seen"], by["AAA"]["prev_rank"]) == ("returning", 1, "2026-12-08", None)
+    # BBB was #1 yesterday, #2 today (AAA's score jumped past it); two batches in a row.
+    assert (by["BBB"]["trend"], by["BBB"]["streak"], by["BBB"]["prev_rank"], by["BBB"]["rank_change"]) == ("continuing", 2, 1, -1)
+    assert (by["NEW1"]["trend"], by["NEW1"]["streak"], by["NEW1"]["last_seen"]) == ("new", 1, None)
+
+
+def test_streak_counts_consecutive_batches(two):
+    a, _ = two
+    for d in ("2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"):
+        _opp_on(d, "STK")
+    i = a.get(P + "/opportunities").json()["items"][0]
+    assert (i["trend"], i["streak"]) == ("continuing", 4)
+    old = a.get(P + "/opportunities?date=2026-12-08").json()["items"][0]      # as of that day, not today
+    assert (old["trend"], old["streak"]) == ("continuing", 2)
+
+
+def test_dropped_lists_what_left_the_list_and_why(two):
+    a, _ = two
+    _trend_fixture()
+    j = a.get(P + "/opportunities?top_n=3").json()
+    d = {x["ticker"]: x for x in j["dropped"]}
+    assert set(d) == {"DROP1", "LOWR"}
+    assert (d["DROP1"]["now"], d["DROP1"]["recommendation"], d["DROP1"]["prev_rank"]) == ("no_longer_qualifies", "SELL", 2)
+    assert (d["LOWR"]["now"], d["LOWR"]["prev_rank"]) == ("ranked_lower", 3)
+    assert "BBB" not in d
+
+
+def test_the_first_batch_has_nothing_to_compare_with(two):
+    a, _ = two
+    _opp_on("2026-12-10", "ONLY")
+    j = a.get(P + "/opportunities").json()
+    i = j["items"][0]
+    assert j["previous"] is None and j["dropped"] == [] and i["trend"] is None and i["streak"] == 0 and i["rank_change"] is None
+
+
+def test_a_restricted_name_is_withheld_not_reported_as_dropped(two):
+    a, b = two
+    _trend_fixture()
+    add_restricted("DROP1", "alice insider", "owner-alice")
+    ja, jb = a.get(P + "/opportunities?top_n=3").json(), b.get(P + "/opportunities?top_n=3").json()
+    assert "DROP1" not in {x["ticker"] for x in ja["dropped"]} and "alice insider" not in a.get(P + "/opportunities?top_n=3").text
+    assert "DROP1" in {x["ticker"] for x in jb["dropped"]}

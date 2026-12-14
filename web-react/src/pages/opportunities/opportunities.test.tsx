@@ -208,4 +208,37 @@ describe('date picker', () => {
     expect(await screen.findByText(/Strong/)).toBeInTheDocument();
     expect(screen.queryByText(/not the latest/)).not.toBeInTheDocument();
   });
+  it('shows how each pick relates to the previous batch, and what dropped out', async () => {
+    setup({
+      opps: {
+        as_of: '2026-12-02',
+        latest: '2026-12-02',
+        previous: '2026-12-01',
+        available_dates: ['2026-12-02', '2026-12-01'],
+        items: [
+          { ...OPP, ticker: 'AAA', rank: 1, trend: 'new', streak: 1, prev_rank: null, rank_change: null },
+          { ...OPP, ticker: 'BBB', rank: 2, trend: 'continuing', streak: 3, prev_rank: 4, rank_change: 2 },
+          {
+            ...OPP,
+            ticker: 'CCC',
+            rank: 3,
+            trend: 'returning',
+            streak: 1,
+            last_seen: '2026-11-20',
+            prev_rank: null,
+            rank_change: null,
+          },
+        ],
+        withheld: [],
+        dropped: [{ ticker: 'ZZZ', prev_rank: 2, now: 'no_longer_qualifies', recommendation: 'SELL' }],
+      },
+    });
+    expect(await screen.findByText('NEW')).toBeInTheDocument();
+    expect(screen.getByText('3 batches in a row')).toBeInTheDocument();
+    expect(screen.getByText('▲ 2')).toBeInTheDocument();
+    expect(screen.getByText(/returning · last seen 2026-11-20/)).toBeInTheDocument();
+    const dropped = screen.getByTestId('dropped');
+    expect(dropped).toHaveTextContent('Dropped since 2026-12-01');
+    expect(dropped).toHaveTextContent('ZZZ (was #2, no longer a BUY/WATCH — now SELL)');
+  });
 });

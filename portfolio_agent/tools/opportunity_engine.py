@@ -242,6 +242,39 @@ def _load_conviction_and_holdings(holdings: list[dict] | None = None) -> tuple[d
     return conviction_by_ticker, holdings
 
 
+def get_batch_calls(dates: list[str]) -> dict[str, dict[str, dict]]:
+    """{as_of_date: {ticker: {"call": "BUY"|"WATCH"|None, "recommendation": str|None}}} for the given batch days (one read).
+
+    "call" uses the same _classify() rule as the ranking, so "qualified that day" means exactly "could appear in that day's list".
+    It is judged on the shared APEX call alone (no portfolio fit, no top-N cut-off), so it does not depend on who is asking."""
+    if not dates:
+        return {}
+    _sc, _sp = scope_clause(SHARED_SCOPES)
+    marks = ",".join("?" for _ in dates)
+    with db_conn() as conn:
+        rows = conn.execute(
+            f"""SELECT as_of_date, ticker, horizon_days, recommendation, composite_score, guardrail_flags
+               FROM predictions
+               WHERE trigger_type = 'trending_opportunity' AND as_of_date IN ({marks}) AND {_sc} AND {not_challenger_sql()}
+               ORDER BY created_at DESC""",
+            (*dates, *_sp),
+        ).fetchall()
+    best: dict[tuple[str, str], dict] = {}
+    for r in rows:
+        d = dict(r)
+        k = (d["as_of_date"], d["ticker"])
+        prev = best.get(k)
+        if prev is None or (d.get("horizon_days") == 21 and prev.get("horizon_days") != 21):
+            best[k] = d
+    out: dict[str, dict[str, dict]] = {d: {} for d in dates}
+    for (day, ticker), d in best.items():
+        out[day][ticker] = {
+            "call": _classify(d.get("recommendation") or "", d.get("composite_score"), d.get("guardrail_flags")),
+            "recommendation": d.get("recommendation"),
+        }
+    return out
+
+
 def get_opportunity_history(ticker: str, window_days: int = 30) -> dict:
     """
     How many distinct days in the trailing *window_days* this ticker qualified
