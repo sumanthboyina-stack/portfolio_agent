@@ -1,3 +1,4 @@
+import { brokerLabel } from './fmt';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -346,6 +347,42 @@ describe('Portfolio / Holdings', () => {
     await user.click(within(dlg).getByRole('button', { name: 'Confirm & import' }));
     expect(await screen.findByText('Imported 2 positions.')).toBeInTheDocument();
     expect(calls.find((c) => c.url.includes('/commit'))?.body).toEqual({ labels: {} });
+  });
+  it('import: "Other broker" asks for the broker name and sends it with the file', async () => {
+    const user = userEvent.setup();
+    setup((c) =>
+      c.url.endsWith('/imports/holdings')
+        ? json({
+            status: 'needs_labels',
+            draft_id: 'd2',
+            broker: 'schwab',
+            unnamed_groups: ['Roth'],
+            warnings: [],
+            is_statement: false,
+            filename: 'x',
+          })
+        : undefined,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Update holdings' }));
+    const dlg = screen.getByRole('dialog');
+    expect(within(dlg).queryByLabelText(/Broker name/)).not.toBeInTheDocument(); // only for "Other broker"
+    await user.selectOptions(within(dlg).getByLabelText('Broker'), 'other');
+    await user.type(within(dlg).getByLabelText(/Broker name/), '  Charles Schwab ');
+    await user.upload(
+      within(dlg).getByLabelText(/Holdings export/),
+      new File(['a,b'], 'pos.csv', { type: 'text/csv' }),
+    );
+    await user.click(within(dlg).getByRole('button', { name: 'Preview import' }));
+    await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/imports/holdings'))).toBe(true));
+    const body = calls.find((c) => c.url.endsWith('/imports/holdings') && c.method === 'POST')?.body as FormData;
+    expect(body.get('broker')).toBe('other');
+    expect(body.get('broker_name')).toBe('Charles Schwab');
+  });
+
+  it('shows a broker the person named as words', () => {
+    expect(brokerLabel('schwab')).toBe('Charles Schwab');
+    expect(brokerLabel('e-trade')).toBe('E Trade');
+    expect(brokerLabel('other')).toBe('Other broker');
   });
 });
 

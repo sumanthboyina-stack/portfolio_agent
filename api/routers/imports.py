@@ -79,7 +79,14 @@ def _preview(draft_id: str, parsed: hi.ParsedUpload, ctx: RequestContext, c: Imp
 
 @router.post("/holdings", response_model=ImportPreview)
 async def holdings_upload(file: Annotated[UploadFile, File()], broker: Annotated[Broker, Form()] = "other",
+                          broker_name: Annotated[str | None, Form(max_length=40)] = None,
                           ctx: RequestContext = Depends(ctx_dep)) -> ImportPreview:
+    """broker_name: only with broker="other": the name of the broker the file comes from ("Charles Schwab"). It becomes the account's broker."""
+    if broker == "other" and (broker_name or "").strip():
+        key = hi.broker_key(broker_name)
+        if key == "other" and broker_name.strip().lower() != "other":
+            raise BadRequest("Use letters or numbers in the broker name.")
+        broker = key
     data = await uploads.read_capped(file)
     uploads.validate(data, file.filename, HOLDINGS_TYPES)
     name = "upload." + uploads._ext(file.filename)                          # the client's filename is never stored or echoed

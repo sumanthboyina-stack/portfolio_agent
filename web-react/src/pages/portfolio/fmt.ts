@@ -33,11 +33,16 @@ export function fmtQty6(v: number | null | undefined): string {
 const BROKERS: Record<string, string> = {
   fidelity: 'Fidelity',
   vanguard: 'Vanguard',
+  schwab: 'Charles Schwab',
   other: 'Other broker',
   manual: 'Manual',
 };
 export function brokerLabel(b: string | null | undefined): string {
-  return BROKERS[b ?? ''] ?? (b ? b.charAt(0).toUpperCase() + b.slice(1).toLowerCase() : 'Manual');
+  const k = b ?? '';
+  if (BROKERS[k]) return BROKERS[k];
+  // A broker the person named themselves is stored as a slug ("e-trade"): turn it back into words.
+  const words = k.split(/[-_\s]+/).filter(Boolean);
+  return words.length ? words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : 'Manual';
 }
 
 export function titleCase(s: string): string {

@@ -26,7 +26,24 @@ from portfolio_agent.tools.market_data import fetch_last_closes
 from portfolio_agent.tools.holdings_parser import parse_csv, split_cash_rows
 from portfolio_agent.tools.llm_holdings_parser import is_excel, is_pdf, parse_holdings_with_llm
 
-BROKER_LABELS = {"fidelity": "Fidelity", "vanguard": "Vanguard", "other": "Other broker", "manual": "Manual"}
+_BROKER_ALIASES = {"charles-schwab": "schwab", "schwab-brokerage": "schwab"}
+
+
+def broker_key(name: str | None, default: str = "other") -> str:
+    """The stored broker key for a broker name the person typed: lower-case slug ("Charles Schwab" -> "schwab"), *default* when it is empty.
+    The same name always gives the same key, so a later import lands on the same account instead of creating a second one."""
+    import re as _re
+    slug = _re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")[:40].strip("-")
+    return _BROKER_ALIASES.get(slug, slug) or default
+
+
+def broker_label(key: str | None) -> str:
+    """Display name for a broker key: the known label, else the slug turned back into words ("e-trade" -> "E Trade")."""
+    k = key or ""
+    return BROKER_LABELS.get(k) or " ".join(w.capitalize() for w in k.replace("_", "-").split("-") if w) or "Manual"
+
+
+BROKER_LABELS = {"fidelity": "Fidelity", "vanguard": "Vanguard", "schwab": "Charles Schwab", "other": "Other broker", "manual": "Manual"}
 
 
 # ── Step 1: parse ─────────────────────────────────────────────────────────────
@@ -409,10 +426,10 @@ class ImportResult:
     def message(self) -> str:
         acc = ", ".join(self.accounts)
         msg = (f"Import completed: {self.added} position{'s' if self.added != 1 else ''} added, "
-               f"{self.updated} updated, {self.removed} removed ({BROKER_LABELS.get(self.broker, self.broker.title())} · {acc}).")
+               f"{self.updated} updated, {self.removed} removed ({broker_label(self.broker)} · {acc}).")
         if self.is_statement:
             msg = (f"Statement imported: {self.added} fund{'s' if self.added != 1 else ''} added, {self.updated} updated"
-                   f"{f', {self.removed} removed' if self.removed else ''} ({BROKER_LABELS.get(self.broker, self.broker.title())} · {acc}).")
+                   f"{f', {self.removed} removed' if self.removed else ''} ({broker_label(self.broker)} · {acc}).")
             if self.funds_created or self.funds_matched:
                 msg += f" Funds with no ticker: {len(self.funds_created)} new, {len(self.funds_matched)} matched to ones you already hold."
             if self.kept:

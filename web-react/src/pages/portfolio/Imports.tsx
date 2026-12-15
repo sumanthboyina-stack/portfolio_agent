@@ -38,6 +38,7 @@ export function Steps({ active }: { active: number }) {
 /** Choose file -> (name unnumbered accounts) -> preview -> confirm. The server holds the parsed rows in a draft; commit sends only choices. */
 export function ImportFlow({ onDone, onCancel }: { onDone: (msg: string) => void; onCancel?: () => void }) {
   const [broker, setBroker] = useState('fidelity');
+  const [brokerName, setBrokerName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
@@ -48,6 +49,7 @@ export function ImportFlow({ onDone, onCancel }: { onDone: (msg: string) => void
       const f = new FormData();
       f.append('file', file as File);
       f.append('broker', broker);
+      if (broker === 'other' && brokerName.trim()) f.append('broker_name', brokerName.trim());
       return api.upload<ImportPreview>('/imports/holdings', f);
     },
     (p) => {
@@ -93,6 +95,23 @@ export function ImportFlow({ onDone, onCancel }: { onDone: (msg: string) => void
               </select>
             )}
           </Field>
+          {broker === 'other' && (
+            <Field
+              label="Broker name (optional)"
+              hint="e.g. Charles Schwab. Shown on the account and used to match it on your next import."
+            >
+              {(id) => (
+                <input
+                  id={id}
+                  type="text"
+                  maxLength={40}
+                  value={brokerName}
+                  placeholder="Charles Schwab"
+                  onChange={(e) => setBrokerName(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
           <Field label="Holdings export (CSV or Excel) or a retirement-plan statement (PDF)">
             {(id) => (
               <input

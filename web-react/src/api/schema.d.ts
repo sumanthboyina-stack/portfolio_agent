@@ -910,7 +910,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Holdings Upload */
+        /**
+         * Holdings Upload
+         * @description broker_name: only with broker="other": the name of the broker the file comes from ("Charles Schwab"). It becomes the account's broker.
+         */
         post: operations["holdings_upload_api_v1_imports_holdings_post"];
         delete?: never;
         options?: never;
@@ -2364,6 +2367,8 @@ export interface components {
              * @enum {string}
              */
             broker: "fidelity" | "vanguard" | "other" | "manual";
+            /** Broker Name */
+            broker_name?: string | null;
         };
         /** Body_ledger_commit_api_v1_imports_ledger__account_id__commit_post */
         Body_ledger_commit_api_v1_imports_ledger__account_id__commit_post: {

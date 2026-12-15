@@ -187,3 +187,37 @@ def test_ledger_csv_rejects_bad_mapping_and_non_csv(two):
     assert a.post(f"{P}/imports/ledger/{acct}/preview", files=f, data={"mapping": "not json"}, headers=h).status_code == 400
     assert a.post(f"{P}/imports/ledger/{acct}/preview", files=f, data={"mapping": json.dumps({"evil": "x"})}, headers=h).status_code == 400
     assert a.post(f"{P}/imports/ledger/{acct}/preview", files={"file": ("l.xlsx", LEDGER)}, data={"mapping": "{}"}, headers=h).status_code == 415
+
+
+# ── "Other broker": the person names it ──────────────────────────────────────
+def test_broker_key_is_a_stable_slug():
+    from portfolio_agent.tools.holdings_import import broker_key, broker_label
+    assert broker_key("Charles Schwab") == broker_key(" charles  SCHWAB ") == broker_key("Schwab") == "schwab"
+    assert broker_key("E*TRADE") == "e-trade" and broker_label("e-trade") == "E Trade"
+    assert broker_key("Fidelity") == "fidelity" and broker_key("") == "other" and broker_key(None) == "other"
+    assert broker_label("schwab") == "Charles Schwab" and broker_label("other") == "Other broker"
+    assert len(broker_key("x" * 100)) <= 40
+
+
+def test_the_typed_broker_name_becomes_the_files_fallback_broker(two, monkeypatch):
+    from portfolio_agent.tools import holdings_import as hi
+    a, _ = two
+    seen = {}
+    real = hi.parse_upload
+
+    def spy(content, filename, fallback_broker="other"):
+        seen["broker"] = fallback_broker
+        return real(content, filename, fallback_broker)
+    monkeypatch.setattr(hi, "parse_upload", spy)
+    h = csrf_headers(a)
+    r = a.post(P + "/imports/holdings", files={"file": ("a.csv", FIDELITY, "text/csv")}, data={"broker": "other", "broker_name": "Charles Schwab"}, headers=h)
+    assert r.status_code == 200 and seen["broker"] == "schwab"
+    # the name only counts for "Other broker"
+    a.post(P + "/imports/holdings", files={"file": ("a.csv", FIDELITY, "text/csv")}, data={"broker": "fidelity", "broker_name": "Schwab"}, headers=h)
+    assert seen["broker"] == "fidelity"
+
+
+def test_a_broker_name_with_no_letters_is_refused(two):
+    a, _ = two
+    r = a.post(P + "/imports/holdings", files={"file": ("a.csv", FIDELITY, "text/csv")}, data={"broker": "other", "broker_name": "***"}, headers=csrf_headers(a))
+    assert r.status_code == 400

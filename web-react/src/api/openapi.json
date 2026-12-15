@@ -2929,6 +2929,7 @@
       "post": {
         "tags": ["imports"],
         "summary": "Holdings Upload",
+        "description": "broker_name: only with broker=\"other\": the name of the broker the file comes from (\"Charles Schwab\"). It becomes the account's broker.",
         "operationId": "holdings_upload_api_v1_imports_holdings_post",
         "requestBody": {
           "content": {
@@ -7590,6 +7591,18 @@
             "enum": ["fidelity", "vanguard", "other", "manual"],
             "title": "Broker",
             "default": "other"
+          },
+          "broker_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broker Name"
           }
         },
         "type": "object",
