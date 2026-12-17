@@ -140,6 +140,14 @@ def test_prices_degrade_when_unavailable(two, monkeypatch):
 
 # ── Validation ───────────────────────────────────────────────────────────────
 
+@pytest.fixture(autouse=True)
+def _fresh_board_cache():
+    from portfolio_agent.services.views import validation_board_view as vb
+    vb._CACHE.clear()                      # scorecards are cached 10 min per owner: a test must never see another test's
+    yield
+    vb._CACHE.clear()
+
+
 def test_validation_board_groups_are_the_viewers_own(two):
     a, b = two
     for i in range(3):
@@ -151,6 +159,31 @@ def test_validation_board_groups_are_the_viewers_own(two):
     assert gb["Portfolio"]["has_results"] is False                      # bob holds TSLA: alice's AAPL results are not his
     assert ga["Watchlist"]["has_results"] is False
     assert [c["key"] for c in ga["Portfolio"]["horizons"][0]["items"]] == ["ranking", "direction", "probabilities", "ranges"]
+
+
+def _ago(n: int) -> str:
+    from datetime import date, timedelta
+    return (date.today() - timedelta(days=n)).isoformat()
+
+
+def test_validation_lookback_window_is_adjustable_and_bounded(two):
+    a, _ = two
+    for n in (3, 5, 40, 41, 42):
+        _pred("AAPL", day=_ago(n), evaluated=True, outcome="strong_correct", excess=0.02, actual=0.03)
+    days = lambda q: {g["label"]: g["n_dates"] for g in a.get(P + "/validation-board" + q).json()["groups"]}["Portfolio"]
+    default = a.get(P + "/validation-board").json()
+    assert default["lookback_days"] == 90 and default["min_lookback_days"] == 14 and default["max_lookback_days"] == 365
+    assert days("") == 5                                   # all five fall in the default 90 days
+    assert days("?lookback_days=14") == 2                  # only the two recent ones
+    assert days("?lookback_days=45") == 5
+    assert a.get(P + "/validation-board?lookback_days=14").json()["lookback_days"] == 14
+    hist = lambda q: a.get(P + "/validation-board/history" + q).json()["total"]
+    assert hist("") == 5 and hist("?lookback_days=14") == 2
+    for bad in (0, 13, 366, "x"):
+        assert a.get(P + f"/validation-board?lookback_days={bad}").status_code == 422
+        assert a.get(P + f"/validation-board/history?lookback_days={bad}").status_code == 422
+    p1 = a.get(P + "/validation-board/history?limit=1&lookback_days=45").json()
+    assert a.get(P + "/validation-board/history?limit=1&lookback_days=14&cursor=" + p1["next_cursor"]).status_code == 400   # cursor is bound to its window
 
 
 def test_validation_history_scoped_and_paged(two):

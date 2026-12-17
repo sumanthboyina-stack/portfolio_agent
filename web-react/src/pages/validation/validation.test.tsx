@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -167,6 +167,25 @@ describe('Validation page', () => {
     expect(screen.getByRole('img', { name: /Average return versus SPY/ })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Rolling relationship/ })).toBeInTheDocument();
     expect(screen.getByText(/System version/)).toHaveTextContent('v1.0');
+  });
+
+  it('has a look-back slider that re-scores for the chosen window when released, and can be reset', async () => {
+    const calls = setup(BASE);
+    const slider = (await screen.findByLabelText(/Look-back window/)) as HTMLInputElement;
+    expect(slider.min).toBe('14');
+    expect(slider.max).toBe('365');
+    expect(slider.value).toBe('90');
+    expect(calls.filter((c) => c.url.startsWith('/api/v1/validation-board?')).length).toBe(1);
+    expect(calls[calls.findIndex((c) => c.url.startsWith('/api/v1/validation-board?'))]?.url).toContain(
+      'lookback_days=90',
+    );
+    fireEvent.change(slider, { target: { value: '30' } });
+    expect(screen.getByText('last 30 days')).toBeInTheDocument(); // the label follows the thumb ...
+    expect(calls.some((c) => c.url.includes('lookback_days=30'))).toBe(false); // ... but nothing is re-scored yet
+    fireEvent.pointerUp(slider);
+    await waitFor(() => expect(calls.some((c) => c.url.includes('lookback_days=30'))).toBe(true));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset to 90' }));
+    await waitFor(() => expect((screen.getByLabelText(/Look-back window/) as HTMLInputElement).value).toBe('90'));
   });
 
   it('shows the empty state when nothing has been scored', async () => {

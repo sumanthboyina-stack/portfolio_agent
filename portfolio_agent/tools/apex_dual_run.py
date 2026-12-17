@@ -47,7 +47,7 @@ import litellm
 
 from portfolio_agent.log import get_logger as _get_logger
 from portfolio_agent._models import (
-    _SONNET, _GPT_4O, _GPT_5, _O3, _DEEPSEEK_CHAT, _MISTRAL_LARGE, _MAGISTRAL_MEDIUM,
+    _SONNET, _GPT_4O, _GPT_5, _GPT_54, _O3, _DEEPSEEK_CHAT, _MISTRAL_LARGE, _MAGISTRAL_MEDIUM,
     _OR_GROK43, _OR_QWEN37_MAX, NVIDIA_HIGH_MODELS,
     _is_failover_error,
 )
@@ -64,8 +64,9 @@ _log = _get_logger("apex")
 APEX_MODELS: list[tuple[str, str, str]] = [
     (_SONNET, "anthropic", "Claude-Sonnet"),
     (_GPT_4O, "openai",    "GPT-4o"),
-    (_GPT_5,  "openai",    "GPT-5"),
-    (_O3,     "openai",    "o3"),
+    (_GPT_54, "openai",    "GPT-5.4"),
+    (_GPT_5,  "openai",    "GPT-5"),                      # RETIRED by OpenAI (20261214): registered only so old rows' labels resolve. Do not select.
+    (_O3,     "openai",    "o3"),                         # RETIRED by OpenAI (20261214): same
     (_DEEPSEEK_CHAT, "deepseek", "DeepSeek-Chat"),
     (_MISTRAL_LARGE, "mistral", "Mistral-Large"),
     (_MAGISTRAL_MEDIUM, "mistral", "Magistral-Medium"),
@@ -77,11 +78,11 @@ _MODELS_BY_LABEL: dict[str, tuple[str, str, str]] = {label: (mid, prov, label) f
 
 # Code defaults — engine_settings_db seeds its columns from these.
 DEFAULT_CHAMPION: str = "Claude-Sonnet"
-DEFAULT_FALLBACKS: tuple[str, ...] = ("GPT-5", "GPT-4o", "o3")
+DEFAULT_FALLBACKS: tuple[str, ...] = ("GPT-5.4", "GPT-4o", "NV-Nemotron-Ultra-550B")
 
 SELECTION_MODES: tuple[str, ...] = ("champion", "random_pool")
 DEFAULT_SELECTION_MODE: str = "champion"
-DEFAULT_RANDOM_POOL: tuple[str, ...] = ("GPT-5", "DeepSeek-Chat")      # OpenAI or DeepSeek, one per ticker per day
+DEFAULT_RANDOM_POOL: tuple[str, ...] = ("GPT-5.4", "DeepSeek-Chat")      # OpenAI or DeepSeek, one per ticker per day
 
 APEX_TIMEOUT: float = 90.0   # seconds before abandoning a model and moving down the fallback list
 

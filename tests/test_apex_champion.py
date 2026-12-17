@@ -51,7 +51,7 @@ def _roles_in_db() -> list[tuple[str, int, str]]:
 def test_default_plan_is_champion_then_ordered_fallbacks_with_no_randomness():
     plan = adr.load_model_plan()
     assert plan.champion[2] == "Claude-Sonnet"
-    assert [m[2] for m in plan.fallbacks] == ["GPT-5", "GPT-4o", "o3"]
+    assert [m[2] for m in plan.fallbacks] == ["GPT-5.4", "GPT-4o", "NV-Nemotron-Ultra-550B"]
     assert plan.challenger is None and plan.challenger_pct == 0
     assert not hasattr(adr, "random")
 
@@ -96,9 +96,9 @@ def test_fallback_triggers_on_timeout_and_is_labelled(monkeypatch):
 
     monkeypatch.setattr(adr.litellm, "acompletion", _fake)
     r = asyncio.run(adr.run_apex("AAPL", "prompt"))
-    assert calls == [_MODEL_ID["Claude-Sonnet"], _MODEL_ID["GPT-5"]]
+    assert calls == [_MODEL_ID["Claude-Sonnet"], _MODEL_ID["GPT-5.4"]]
     assert r.role == pdb.ROLE_FALLBACK and r.used_fallback is True
-    assert r.fallback_reason == "timeout" and r.model_sources == ["GPT-5"] and r.fallback_model == "GPT-5"
+    assert r.fallback_reason == "timeout" and r.model_sources == ["GPT-5.4"] and r.fallback_model == "GPT-5.4"
 
 
 def test_invalid_json_moves_to_next_model(monkeypatch):

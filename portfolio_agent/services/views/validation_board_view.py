@@ -16,7 +16,8 @@ from portfolio_agent.tools import plan_validation as pv
 from portfolio_agent.tools import validation_scorecard as sc
 from portfolio_agent.tools.prediction_db import CURRENT_SYSTEM_VERSION, ROLE_LABELS, VALIDATION_ROLES
 
-LOOKBACK = 90
+LOOKBACK = 90                          # default window (days of predictions that count); the page lets the person change it
+MIN_LOOKBACK, MAX_LOOKBACK = 14, 365
 PRICE_AUTO_MAX_TICKERS = 60            # price-based baselines need one fetch per ticker: skipped for a very large list
 H_LABELS = {5: "5-Day", 21: "21-Day", 63: "63-Day", 250: "250-Day"}
 ROW_TITLES = [("ranking", "Do BUY picks win?"), ("direction", "Is the direction right?"),
@@ -49,16 +50,16 @@ def item_out(it: sc.ScoreItem) -> dict:
             "tooltip": (sc.plain_tooltip(it) + "\n" + sc.verdict_tooltip(it))[:600], "row_tooltip": sc.plain_tooltip(it).split("\n")[0][:300]}
 
 
-def _group_cards(ctx, portfolio, watchlist) -> dict[str, dict]:
+def _group_cards(ctx, portfolio, watchlist, lookback: int = LOOKBACK) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for label, seg, _desc in GROUPS:
         if (seg == "Portfolio" and not portfolio) or (seg == "Watchlist" and not watchlist):
             continue
-        df = vv._load_evaluated_predictions_df(LOOKBACK, None, seg, portfolio, watchlist, roles=VALIDATION_ROLES)
+        df = vv._load_evaluated_predictions_df(lookback, None, seg, portfolio, watchlist, roles=VALIDATION_ROLES)
         if df.empty or not df["horizon_days"].notna().any():
             continue
         use_prices = int(df["ticker"].nunique()) <= PRICE_AUTO_MAX_TICKERS
-        key = (ctx.actor, seg, use_prices)
+        key = (ctx.actor, seg, use_prices, lookback)
         hit = _CACHE.get(key)
         if hit and time.monotonic() - hit[0] < _TTL:
             cards = hit[1]
@@ -73,10 +74,11 @@ def _group_cards(ctx, portfolio, watchlist) -> dict[str, dict]:
     return out
 
 
-def board(ctx) -> dict:
+def board(ctx, lookback: int = LOOKBACK) -> dict:
+    lookback = max(MIN_LOOKBACK, min(MAX_LOOKBACK, int(lookback)))
     portfolio = vv._load_portfolio_tickers(ctx)
     watchlist = vv._load_watchlist_tickers(ctx)
-    groups = _group_cards(ctx, portfolio, watchlist)
+    groups = _group_cards(ctx, portfolio, watchlist, lookback)
     out_groups = []
     for label, seg, desc in GROUPS:
         g = groups.get(label)
@@ -102,12 +104,13 @@ def board(ctx) -> dict:
     ok = [g for g in groups.values() if "cards" in g]
     horizons = sorted({h for g in ok for h in g["cards"]})
     selected = (max(horizons, key=lambda h: (sum(g["cards"][h].evidence.n_dates for g in ok if h in g["cards"]), -h)) if horizons else None)
-    return {"system_version": CURRENT_SYSTEM_VERSION, "lookback_days": LOOKBACK, "established_dates": sc.ESTABLISHED_DATES, "groups": out_groups,
+    return {"system_version": CURRENT_SYSTEM_VERSION, "lookback_days": lookback, "min_lookback_days": MIN_LOOKBACK, "max_lookback_days": MAX_LOOKBACK, "established_dates": sc.ESTABLISHED_DATES, "groups": out_groups,
             "horizons": horizons, "chart_horizon": selected, "all_prices": all(g["prices"] for g in groups.values()) if groups else True,
             "row_titles": [{"key": k, "title": t} for k, t in ROW_TITLES]}
 
 
-def history(ctx, wrong_only: bool) -> list[dict]:
+def history(ctx, wrong_only: bool, lookback: int = LOOKBACK) -> list[dict]:
+    lookback = max(MIN_LOOKBACK, min(MAX_LOOKBACK, int(lookback)))
     from portfolio_agent.tools.validation_engine import get_recent_evaluated_predictions
 
     pt, wt = set(vv._load_portfolio_tickers(ctx)), set(vv._load_watchlist_tickers(ctx))
@@ -116,7 +119,7 @@ def history(ctx, wrong_only: bool) -> list[dict]:
         t = str(p.get("ticker") or "").upper()
         return [n for n, hit in (("Portfolio", t in pt), ("Watchlist", t in wt), ("Opportunities", p.get("trigger_type") == "trending_opportunity")) if hit]
 
-    preds = [dict(p, _group=" + ".join(g)) for p in get_recent_evaluated_predictions(limit=5000, lookback_days=LOOKBACK, roles=VALIDATION_ROLES)
+    preds = [dict(p, _group=" + ".join(g)) for p in get_recent_evaluated_predictions(limit=5000, lookback_days=lookback, roles=VALIDATION_ROLES)
              if (g := groups_of(p))]
     filtered = sorted([p for p in preds if not wrong_only or str(p.get("outcome") or "").startswith("wrong")],
                       key=lambda p: p.get("as_of_date") or p.get("prediction_date") or "", reverse=True)

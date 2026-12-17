@@ -46,7 +46,7 @@ Copy `.env.example` to `.env` and fill in the values you want to use. Keys marke
 | Variable | Required | Purpose |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | **Yes** | Claude models (Sonnet) for APEX predictions |
-| `OPENAI_API_KEY` | Recommended | GPT-4o, GPT-5 and o3 — the default APEX fallback models (and any challenger), see [Model providers](#model-providers) |
+| `OPENAI_API_KEY` | Recommended | GPT-4o and GPT-5.4 — the default APEX fallback models (and any challenger), see [Model providers](#model-providers) |
 | `FRED_API_KEY` | Recommended | Macroeconomic data (rates, inflation, labor, credit). Free at [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html) |
 | `FINNHUB_API_KEY` | Recommended | Sell-side consensus, price targets, news, SEC filings. Free tier available at [finnhub.io](https://finnhub.io) |
 | `FINRA_API_KEY` | Recommended | Short interest data (FINRA Datasets API). Bearer token; twice-monthly pulls |
@@ -204,17 +204,17 @@ APEX uses one **champion** model for every prediction, so the validation record 
 | Setting (`engine_settings`) | Default | Meaning |
 |---|---|---|
 | `apex_champion_model` | `Claude-Sonnet` | Model used for every prediction |
-| `apex_fallback_models` | `["GPT-5", "GPT-4o", "o3"]` | Tried in this order, only when the model before it failed |
+| `apex_fallback_models` | `["GPT-5.4", "GPT-4o", "NV-Nemotron-Ultra-550B"]` | Tried in this order, only when the model before it failed |
 | `apex_challenger_model` | none (off) | Optional second model run on the same prompt for comparison |
 | `apex_challenger_sample_pct` | `0` | % of tickers (0–100) that also get a challenger run |
 | `apex_selection_mode` | `champion` | `champion` = one fixed model for everything; `random_pool` = each ticker draws one model from `apex_random_pool` |
-| `apex_random_pool` | `["GPT-5", "DeepSeek-Chat"]` | The models a ticker can draw in `random_pool` mode (at least 2 different ones) |
+| `apex_random_pool` | `["GPT-5.4", "DeepSeek-Chat"]` | The models a ticker can draw in `random_pool` mode (at least 2 different ones) |
 
-Model labels: `Claude-Sonnet`, `GPT-4o`, `GPT-5`, `o3`, `NV-Nemotron-Ultra-550B` and `NV-Kimi-K3.1-Pro` (NVIDIA NIM, `NVIDIA_NIM_API_KEY`), `DeepSeek-Chat` (DeepSeek's API, `DEEPSEEK_API_KEY`), `Mistral-Large` and `Magistral-Medium` (`MISTRAL_API_KEY`), plus the OpenRouter labels `OR-Grok-4.3` and `OR-Qwen3.7-Max`. The defaults live in `portfolio_agent/tools/apex_dual_run.py`.
+Model labels: `Claude-Sonnet`, `GPT-4o`, `GPT-5.4` (`GPT-5` and `o3` were retired by OpenAI on 2026-12-14; they stay registered only so old predictions keep their label, never select them), `NV-Nemotron-Ultra-550B` and `NV-Kimi-K3.1-Pro` (NVIDIA NIM, `NVIDIA_NIM_API_KEY`), `DeepSeek-Chat` (DeepSeek's API, `DEEPSEEK_API_KEY`), `Mistral-Large` and `Magistral-Medium` (`MISTRAL_API_KEY`), plus the OpenRouter labels `OR-Grok-4.3` and `OR-Qwen3.7-Max`. The defaults live in `portfolio_agent/tools/apex_dual_run.py`.
 
 **Random pool (OpenAI or DeepSeek).** With `apex_selection_mode = random_pool`, each ticker's prediction is made by **one** model drawn from the pool, not by all of them. The draw is a hash of (ticker, date): random across tickers (about half each for two models), but the same ticker gets the same model all day, so a re-run or a second horizon never flips it. The drawn model is that run's champion (`prediction_role = champion`, `model_name` records which); the other pool members and then `apex_fallback_models` follow in order if it fails. A model whose account is out of credit (or that fails authentication or its subscription tier) is marked dead for 600 seconds and skipped as a draw instead of failing on every ticker that would have drawn it. A model that is rate-limited (HTTP 429) is skipped for 90 seconds. A batch run whose APEX phase mostly failed (at least 5 tickers, half or more failed) finishes as `degraded` ("Finished with failures" on the Schedule page) and notifies every portfolio owner once. The configured `apex_champion_model` is ignored while the pool is on. Predictions from different models share one validation record, so compare them on Validation QA → Models rather than reading the combined number as one model's skill.
 
-**Changing the plan.** `python -m scripts.apex_models` shows the plan and whether each provider key is set; `python -m scripts.apex_models --pool GPT-5 DeepSeek-Chat` turns the pool on, `--champion GPT-5` goes back to one fixed model, `--fallbacks o3 GPT-4o` sets the fallbacks, `--challenger DeepSeek-Chat --challenger-pct 20` shadow-runs a model. From code: `update_engine_settings(updated_by=..., apex_selection_mode=..., apex_random_pool=[...], apex_champion_model=..., apex_fallback_models=[...], apex_challenger_model=..., apex_challenger_sample_pct=...)` in `portfolio_agent.tools.engine_settings_db` (`apex_challenger_model=None` turns the challenger off).
+**Changing the plan.** `python -m scripts.apex_models` shows the plan and whether each provider key is set; `python -m scripts.apex_models --pool GPT-5.4 DeepSeek-Chat` turns the pool on, `--champion GPT-5` goes back to one fixed model, `--fallbacks GPT-4o GPT-5.4` sets the fallbacks, `--challenger DeepSeek-Chat --challenger-pct 20` shadow-runs a model. From code: `update_engine_settings(updated_by=..., apex_selection_mode=..., apex_random_pool=[...], apex_champion_model=..., apex_fallback_models=[...], apex_challenger_model=..., apex_challenger_sample_pct=...)` in `portfolio_agent.tools.engine_settings_db` (`apex_challenger_model=None` turns the challenger off).
 
 Every stored prediction records its `prediction_role`:
 
@@ -233,8 +233,8 @@ These phases use a multi-model failover chain per tier (`portfolio_agent/_models
 
 - **triage** (news) and **flash** (fundamentals, research): Groq GPT-OSS-120B → Groq GPT-OSS-20B → Mistral-Small → Ministral-8B → Cloudflare low-tier models → NV-Nemotron-Super-VL-120B → NV-Nemotron-Lightning-30B *(NVIDIA key set)* → OR-Nemotron-Nano → GPT-4o-mini → GPT-4o
 - **fast** (clearance): the same chain without OR-Nemotron-Nano
-- **analyst** (macro, risk): GPT-5 → o3 → OR-Claude-Opus-4.8 → OR-Qwen3.7-Max → OR-Grok-4.3 → NV-Nemotron-Ultra-550B → NV-Kimi-K3.1-Pro *(NVIDIA key set)* → Mistral-Large → Magistral-Medium
-- **reasoning** (interactive APEX and synthesis): Claude-Sonnet → GPT-5 → o3 → the OpenRouter, NVIDIA (when keyed) and Mistral high-reasoning models
+- **analyst** (macro, risk): GPT-5.4 → GPT-4o → OR-Claude-Opus-4.8 → OR-Qwen3.7-Max → OR-Grok-4.3 → NV-Nemotron-Ultra-550B → NV-Kimi-K3.1-Pro *(NVIDIA key set)* → Mistral-Large → Magistral-Medium
+- **reasoning** (interactive APEX and synthesis): Claude-Sonnet → GPT-5.4 → GPT-4o → the OpenRouter, NVIDIA (when keyed) and Mistral high-reasoning models
 
 No batch tier contains a Gemini or Claude model. A model is not skipped for lack of a key: it fails and the next one is tried (an authentication error counts as a failure). The macro snapshot, dynamic weight computation, short interest trend computation, and validation are fully deterministic — no LLM is involved.
 

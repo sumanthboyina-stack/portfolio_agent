@@ -66,7 +66,7 @@ function cells(r: Row): string[] {
 }
 
 /** Prediction history (collapsed): one table, a Group column says which section each row is in. */
-export function History() {
+export function History({ lookback }: { lookback: number }) {
   const [opened, setOpened] = useState(false);
   return (
     <details
@@ -75,15 +75,20 @@ export function History() {
       onToggle={(e) => setOpened((e.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>Prediction history</summary>
-      {opened && <HistoryBody />}
+      {opened && <HistoryBody lookback={lookback} />}
     </details>
   );
 }
 
 /** Mounted only once the section is opened, so the (large) history is not fetched for a visitor who never looks at it. */
-function HistoryBody() {
+function HistoryBody({ lookback }: { lookback: number }) {
   const [wrongOnly, setWrongOnly] = useState(false);
-  const q = usePaged<Row>(['val-history'], '/validation-board/history', { wrong_only: wrongOnly }, 50);
+  const q = usePaged<Row>(
+    ['val-history'],
+    '/validation-board/history',
+    { wrong_only: wrongOnly, lookback_days: lookback },
+    50,
+  );
   if (q.isLoading) {
     return (
       <p className="muted" role="status">

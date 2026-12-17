@@ -176,7 +176,7 @@ def test_a_pool_member_that_returns_invalid_json_falls_through_to_the_other_one(
 
 def test_engine_settings_store_the_mode_and_pool_and_the_plan_loads_them():
     s = esdb.get_engine_settings()
-    assert s["apex_selection_mode"] == "champion" and s["apex_random_pool"] == ["GPT-5", "DeepSeek-Chat"]
+    assert s["apex_selection_mode"] == "champion" and s["apex_random_pool"] == ["GPT-5.4", "DeepSeek-Chat"]
     out = esdb.update_engine_settings(updated_by="test", apex_selection_mode="random_pool", apex_random_pool=["GPT-5", "DeepSeek-Chat", "o3"])
     assert out["apex_selection_mode"] == "random_pool" and out["apex_random_pool"] == ["GPT-5", "DeepSeek-Chat", "o3"]
     plan = adr.load_model_plan()

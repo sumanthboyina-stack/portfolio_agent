@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { components } from '@/api/schema';
 import { Icon } from '@/components/Icon';
@@ -186,18 +186,86 @@ function PredictionsTab({ b }: { b: Board }) {
           )}
         </div>
       </div>
-      <History />
+      <History lookback={b.lookback_days} />
     </>
+  );
+}
+
+const DEFAULT_LOOKBACK = 90;
+
+/** How far back predictions count. The label follows the thumb; the page is re-scored only when it is released (or a key is pressed). */
+function LookbackSlider({
+  value,
+  min,
+  max,
+  onCommit,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (v: number) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(value);
+  }
+  const commit = () => {
+    if (draft !== value) onCommit(draft);
+  };
+  return (
+    <div className="lookback card">
+      <label htmlFor="lookback-range">
+        Look-back window: <strong>last {draft} days</strong>
+      </label>
+      <input
+        id="lookback-range"
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={draft}
+        aria-valuetext={`last ${draft} days`}
+        onChange={(e) => setDraft(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <span className="muted lookback-hint">
+        Only predictions made in this window count. A shorter window shows recent behaviour; a longer one gives more
+        days of evidence.
+      </span>
+      {value !== DEFAULT_LOOKBACK && (
+        <button className="btn small" onClick={() => onCommit(DEFAULT_LOOKBACK)}>
+          Reset to {DEFAULT_LOOKBACK}
+        </button>
+      )}
+    </div>
   );
 }
 
 export default function Page() {
   const [tab, setTab] = useState<'pred' | 'plans'>('pred');
+  const [sp, setSp] = useSearchParams();
+  const asked = Number(sp.get('lookback'));
+  const lookback = Number.isInteger(asked) && asked >= 14 && asked <= 365 ? asked : DEFAULT_LOOKBACK;
   const q = useQuery({
-    queryKey: ['validation-board'],
-    queryFn: () => api.get<Board>('/validation-board'),
+    queryKey: ['validation-board', lookback],
+    queryFn: () => api.get<Board>('/validation-board', { query: { lookback_days: lookback } }),
     staleTime: 300_000,
+    placeholderData: keepPreviousData,
   });
+  const setLookback = (v: number) =>
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        if (v === DEFAULT_LOOKBACK) n.delete('lookback');
+        else n.set('lookback', String(v));
+        return n;
+      },
+      { replace: true },
+    );
   return (
     <div className="val">
       <header className="page-header">
@@ -230,6 +298,14 @@ export default function Page() {
           </button>
         ))}
       </div>
+      {tab === 'pred' && (
+        <LookbackSlider
+          value={lookback}
+          min={q.data?.min_lookback_days ?? 14}
+          max={q.data?.max_lookback_days ?? 365}
+          onCommit={setLookback}
+        />
+      )}
       {tab === 'plans' ? (
         <PlansTab />
       ) : q.isLoading ? (

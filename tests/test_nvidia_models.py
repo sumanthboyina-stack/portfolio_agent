@@ -73,3 +73,13 @@ def test_only_the_high_reasoning_models_can_be_an_apex_champion_fallback_or_chal
 def test_a_rate_limit_from_the_nvidia_endpoint_fails_over_to_the_next_model():
     err = Exception("429 Client Error: Too Many Requests for url: https://integrate.api.nvidia.com/v1/chat/completions")
     assert m._is_failover_error(err) is True
+
+
+def test_retired_openai_models_are_in_no_chain_and_the_defaults_avoid_them():
+    from portfolio_agent import _models as m
+    from portfolio_agent.tools import apex_dual_run as adr
+    in_chains = {mid for chain in m.FAILOVER_CHAINS.values() for mid, _p, _l in chain}
+    assert m._GPT_5 not in in_chains and m._O3 not in in_chains and m._GPT_54 in in_chains
+    for label in (*adr.DEFAULT_FALLBACKS, *adr.DEFAULT_RANDOM_POOL):
+        assert label not in ("GPT-5", "o3")
+    assert "GPT-5.4" in adr.known_model_labels()

@@ -4,7 +4,7 @@ LLM model registry — task-aware routing with multi-provider failover.
 Hierarchy principle:
   Low-reasoning tasks  (triage, flash, fast):   free/cheap Groq, Mistral and Cloudflare models first;
                                                  GPT-4o-mini -> GPT-4o as a paid last resort.
-  High-reasoning tasks (analyst, reasoning):     paid quality-first (GPT-5 / o3, Claude-Sonnet for interactive
+  High-reasoning tasks (analyst, reasoning):     paid quality-first (GPT-5.4 / GPT-4o, Claude-Sonnet for interactive
                                                  chat), then OpenRouter and Mistral high-reasoning models.
   No chain contains a Gemini model. FAILOVER_CHAINS below is the source of truth; this summary and the README
   ("Batch pipeline phases") must be updated together with it.
@@ -22,18 +22,17 @@ Task -> model mapping (in priority order, as built in FAILOVER_CHAINS):
   fast      same as triage without OR-Nemotron-Nano.
             Clearance, technical. Uses ADK tools.
 
-  analyst   GPT-5 -> o3 -> OR-Claude-Opus-4.8 -> OR-Qwen3.7-Max -> OR-Grok-4.3
-            -> Mistral-Large -> Magistral-Medium
+  analyst   GPT-5.4 -> GPT-4o -> OR-Claude-Opus-4.8 -> OR-Qwen3.7-Max -> OR-Grok-4.3
+            -> NVIDIA Nemotron-Ultra / Kimi (key set) -> Mistral-Large -> Magistral-Medium
             Macro regime, risk synthesis (morning/daily batch). Uses ADK tools.
 
-  reasoning Claude-Sonnet -> GPT-5 -> o3 -> OR-Claude-Opus-4.8 -> OR-Qwen3.7-Max
-            -> OR-Grok-4.3 -> Mistral-Large -> Magistral-Medium
+  reasoning Claude-Sonnet -> GPT-5.4 -> GPT-4o -> OR-Claude-Opus-4.8 -> OR-Qwen3.7-Max
+            -> OR-Grok-4.3 -> NVIDIA Nemotron-Ultra / Kimi (key set) -> Mistral-Large -> Magistral-Medium
             Interactive APEX chat (single-ticker). Daily batch APEX uses a separate,
             deterministic plan: one champion model plus an ordered fallback list from
-            {Claude-Sonnet, GPT-4o, GPT-5, o3, DeepSeek-Chat, ...}, configured in engine_settings
+            {Claude-Sonnet, GPT-4o, GPT-5.4, DeepSeek-Chat, NVIDIA, ...}, configured in engine_settings
             (see apex_dual_run.py and the README "Model providers" section).
-            o3 doesn't support temperature != 1 — call sites that may hit it pass
-            litellm's drop_params=True rather than special-casing the model.
+            (GPT-5 and o3 were retired by OpenAI on 20261214 and left every chain.)
 
 NVIDIA NIM (NV-, only when NVIDIA_NIM_API_KEY is set; extra failover capacity AFTER the existing models):
   triage / flash / fast    ... -> CF-* -> NV-Nemotron-Super-VL-120B -> NV-Nemotron-Lightning-30B -> (OR-Nemotron-Nano) -> GPT-4o-mini -> GPT-4o
@@ -100,7 +99,8 @@ _HAIKU             = "anthropic/claude-haiku-4-5-20251001"
 _SONNET            = "anthropic/claude-sonnet-4-6"
 _GPT_MINI          = "openai/gpt-4o-mini"   # cheap — same tier as Haiku / Groq-70B
 _GPT_4O            = "openai/gpt-4o"        # capable — same tier as Claude Sonnet
-_GPT_5             = "openai/gpt-5"         # high-reasoning — analyst/reasoning (APEX) tier only
+_GPT_5             = "openai/gpt-5"         # RETIRED by OpenAI (20261214: "has been deprecated"): kept only so old predictions' labels resolve; in no chain
+_GPT_54            = "openai/gpt-5.4"       # high-reasoning — analyst/reasoning (APEX) tier only; replaces GPT-5 / o3 (works with temperature 0 + JSON mode, 20261216)
 _DEEPSEEK_CHAT     = "deepseek/deepseek-flash"   # DeepSeek API (DEEPSEEK_API_KEY): APEX prediction model only, JSON mode + temperature supported
 # Mistral (MISTRAL_API_KEY). Lower-reasoning: pipeline triage / flash / fast chains. Higher-reasoning: APEX (analyst / reasoning chains
 # and the APEX model registry). ⚠ The current key is a restricted tier: Large is "not available in your subscription tier" and
@@ -109,7 +109,7 @@ _MISTRAL_LARGE     = "mistral/mistral-large-latest"          # higher reasoning 
 _MAGISTRAL_MEDIUM  = "mistral/magistral-medium-latest"       # higher reasoning (thinking model) — APEX tier only
 _MISTRAL_SMALL     = "mistral/mistral-small-latest"          # lower reasoning — pipeline tiers
 _MINISTRAL_8B      = "mistral/ministral-8b-latest"           # lower reasoning — pipeline tiers
-_O3                = "openai/o3"            # high-reasoning — analyst/reasoning (APEX) tier only;
+_O3                = "openai/o3"            # RETIRED by OpenAI (20261214): kept only so old predictions' labels resolve; in no chain;
                                              # o-series doesn't support temperature != 1 — the
                                              # dual-run/reasoning call sites pass drop_params=True
 
@@ -260,8 +260,8 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
     # Haiku, Flash, Flash-Lite, GPT-4o-mini, Groq-70B intentionally excluded —
     # APEX predictions must never fall back to lower-end models.
     "analyst": [
-        (_GPT_5,             "openai",      "GPT-5"),
-        (_O3,                "openai",      "o3"),
+        (_GPT_54,            "openai",      "GPT-5.4"),
+        (_GPT_4O,            "openai",      "GPT-4o"),
         (_OR_CLAUDE_OPUS48,  "openrouter",  "OR-Claude-Opus-4.8"),
         (_OR_QWEN37_MAX,     "openrouter",  "OR-Qwen3.7-Max"),
         (_OR_GROK43,         "openrouter",  "OR-Grok-4.3"),
@@ -273,13 +273,13 @@ FAILOVER_CHAINS: dict[str, list[tuple[str, str, str]]] = {
     "reasoning": [
         # Used by the interactive APEX chat path (single-ticker linear failover).
         # Daily batch APEX uses a separate, deterministic champion + ordered-fallback
-        # plan over {Claude-Sonnet, GPT-4o, GPT-5, o3} (engine_settings; see
+        # plan over {Claude-Sonnet, GPT-4o, GPT-5.4, NVIDIA} (engine_settings; see
         # apex_dual_run.py); OR high-reasoning models are mid-tier fallbacks here
         # in the linear chain.
         # Lower-end models (Haiku, Flash, Groq) intentionally excluded.
         (_SONNET,           "anthropic",   "Claude-Sonnet"),
-        (_GPT_5,            "openai",      "GPT-5"),
-        (_O3,               "openai",      "o3"),
+        (_GPT_54,           "openai",      "GPT-5.4"),
+        (_GPT_4O,           "openai",      "GPT-4o"),
         (_OR_CLAUDE_OPUS48, "openrouter",  "OR-Claude-Opus-4.8"),
         (_OR_QWEN37_MAX,    "openrouter",  "OR-Qwen3.7-Max"),
         (_OR_GROK43,        "openrouter",  "OR-Grok-4.3"),
@@ -458,7 +458,7 @@ def _lite(model_id: str) -> LiteLlm:
 
 TRIAGE_MODEL    = _lite(_GROQ_70B)            # news bulk triage (free tier; no paid Gemini/Claude)
 FLASH_MODEL     = _lite(_GROQ_70B)            # fundamentals, research
-ANALYST_MODEL   = _lite(_GPT_5)               # macro, risk, APEX reasoning (Claude only in "reasoning" chain)
+ANALYST_MODEL   = _lite(_GPT_54)              # macro, risk, APEX reasoning (Claude only in "reasoning" chain)
 FAST_MODEL      = _lite(_GROQ_70B)            # clearance, technical (free first)
 SYNTHESIS_MODEL = ANALYST_MODEL               # backward-compat alias
 

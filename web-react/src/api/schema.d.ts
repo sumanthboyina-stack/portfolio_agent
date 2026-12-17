@@ -5192,6 +5192,16 @@ export interface components {
             system_version: string;
             /** Lookback Days */
             lookback_days: number;
+            /**
+             * Min Lookback Days
+             * @default 14
+             */
+            min_lookback_days: number;
+            /**
+             * Max Lookback Days
+             * @default 365
+             */
+            max_lookback_days: number;
             /** Established Dates */
             established_dates: number;
             /** Groups */
@@ -9012,7 +9022,10 @@ export interface operations {
     };
     validation_board_api_v1_validation_board_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only predictions made in the last N days count */
+                lookback_days?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9028,6 +9041,15 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationBoard"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     validation_history_api_v1_validation_board_history_get: {
@@ -9038,6 +9060,7 @@ export interface operations {
                 limit?: number;
                 /** @description Opaque cursor from a previous page's next_cursor */
                 cursor?: string | null;
+                lookback_days?: number;
             };
             header?: never;
             path?: never;

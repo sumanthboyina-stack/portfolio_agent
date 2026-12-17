@@ -58,6 +58,8 @@ class RowTitle(ApiModel):
 class ValidationBoard(ApiModel):
     system_version: str = Field(max_length=40)
     lookback_days: int
+    min_lookback_days: int = 14
+    max_lookback_days: int = 365
     established_dates: int
     groups: list[GroupBlock] = Field(max_length=5)
     horizons: list[int] = Field(max_length=8)

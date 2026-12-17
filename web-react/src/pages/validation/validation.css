@@ -100,3 +100,20 @@
   gap: 16px;
   margin-bottom: 8px;
 }
+
+.lookback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin: 8px 0 12px;
+}
+.lookback input[type='range'] {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.lookback-hint {
+  flex-basis: 100%;
+  font-size: 12px;
+}

@@ -5512,6 +5512,22 @@
         "tags": ["validation"],
         "summary": "Validation Board",
         "operationId": "validation_board_api_v1_validation_board_get",
+        "parameters": [
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 14,
+              "description": "Only predictions made in the last N days count",
+              "default": 90,
+              "title": "Lookback Days"
+            },
+            "description": "Only predictions made in the last N days count"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -5519,6 +5535,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationBoard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -5574,6 +5600,18 @@
               "title": "Cursor"
             },
             "description": "Opaque cursor from a previous page's next_cursor"
+          },
+          {
+            "name": "lookback_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 14,
+              "default": 90,
+              "title": "Lookback Days"
+            }
           }
         ],
         "responses": {
@@ -17318,6 +17356,16 @@
           "lookback_days": {
             "type": "integer",
             "title": "Lookback Days"
+          },
+          "min_lookback_days": {
+            "type": "integer",
+            "title": "Min Lookback Days",
+            "default": 14
+          },
+          "max_lookback_days": {
+            "type": "integer",
+            "title": "Max Lookback Days",
+            "default": 365
           },
           "established_dates": {
             "type": "integer",
