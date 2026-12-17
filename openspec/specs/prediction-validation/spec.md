@@ -282,7 +282,7 @@ Empty, short or malformed input and missing optional columns SHALL produce `Too 
 <!-- tests: tests/test_validation_scorecard.py::test_empty_or_short_or_malformed_input_yields_too_early_items, tests/test_validation_scorecard.py::test_missing_optional_columns_degrade_per_item, tests/test_validation_scorecard.py::test_no_non_buy_group_is_unproven_and_says_so -->
 
 ### Requirement: User Validation page
-The Validation page SHALL show one headline sentence naming the horizon with the most evidence and its days of results, with a "Too early to judge" warning below 10 days and a "Still early" notice below 30. It MUST offer no filters or sidebar controls, show every horizon in a four-check grid, and never show legacy or challenger rows.
+The Validation page SHALL show one headline sentence naming the horizon with the most evidence and its forecast dates scored (distinct days on which predictions were made and have since been scored, not calendar days), with a "Too early to judge" warning below 10 forecast dates and a "Still early" notice below 30. It MUST offer no sidebar controls and no filters except one look-back slider (14 to 365 calendar days, default 90) that sets how far back predictions count, show every horizon in a four-check grid, and never show legacy or challenger rows.
 
 #### Scenario: Few dates
 - **WHEN** a horizon has fewer than 10 dates

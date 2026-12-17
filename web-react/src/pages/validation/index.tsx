@@ -8,7 +8,7 @@ import { PlotlyChart } from '@/components/PlotlyChart';
 import { ErrorNotice } from '@/components/ui';
 import { Grid, type GridRow } from './Grid';
 import { History } from './History';
-import { GROUP_COLORS, hLabel, REC_ORDER, rollingMean } from './helpers';
+import { FORECAST_DATE_HELP, forecastDates, GROUP_COLORS, hLabel, REC_ORDER, rollingMean } from './helpers';
 import { CapBanner, PlansTab } from './Plans';
 import './validation.css';
 
@@ -39,10 +39,10 @@ function GroupBlockView({ g, lookback, established }: { g: Group; lookback: numb
   return (
     <div
       className="group card"
-      title={`Scored predictions on ${g.description}. Firm conclusions need ${established}+ days.`}
+      title={`Scored predictions on ${g.description}. Firm conclusions need ${established}+ forecast dates. ${FORECAST_DATE_HELP}`}
     >
       <div className="label">{g.label}</div>
-      <div className="big">{g.n_dates} days of results</div>
+      <div className="big">{forecastDates(g.n_dates)}</div>
       <div className="note">
         {hLabel(g.best_horizon)} calls · {g.tickers} tickers · {g.level_label}
       </div>
@@ -71,7 +71,7 @@ function PredictionsTab({ b }: { b: Board }) {
       if (!card) continue;
       rows.push({
         title: `${hLabel(h)} · ${g.label}`,
-        tooltip: `${g.label}, predictions that looked ${h} trading days ahead: ${card.n_dates} days of results so far.`,
+        tooltip: `${g.label}, predictions that looked ${h} trading days ahead: ${forecastDates(card.n_dates)} so far.`,
         cells: card.items,
       });
     }
@@ -233,8 +233,8 @@ function LookbackSlider({
         onBlur={commit}
       />
       <span className="muted lookback-hint">
-        Only predictions made in this window count. A shorter window shows recent behaviour; a longer one gives more
-        days of evidence.
+        Counts forecasts made in the last N calendar days. A shorter window shows recent behaviour; a longer one gives
+        more forecast dates to judge by.
       </span>
       {value !== DEFAULT_LOOKBACK && (
         <button className="btn small" onClick={() => onCommit(DEFAULT_LOOKBACK)}>

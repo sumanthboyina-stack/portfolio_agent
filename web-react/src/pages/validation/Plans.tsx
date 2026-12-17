@@ -4,7 +4,7 @@ import type { components } from '@/api/schema';
 import { PlotlyChart } from '@/components/PlotlyChart';
 import { Alert, DataTable, ErrorNotice, type Column } from '@/components/ui';
 import { Grid } from './Grid';
-import { hLabel } from './helpers';
+import { forecastDates, hLabel } from './helpers';
 
 type S = components['schemas'];
 type Plans = S['PlansResponse'];
@@ -94,7 +94,7 @@ export function PlansTab() {
       </div>
     );
   }
-  const hl = `${p.n_dates} days of results so far (${hLabel(p.best_horizon)} plans)`;
+  const hl = `${forecastDates(p.n_dates)} so far (${hLabel(p.best_horizon)} plans)`;
   const d = p.details;
   return (
     <div>
@@ -103,7 +103,7 @@ export function PlansTab() {
         <Alert kind="warning">{hl}. Too early to judge; treat the numbers as a preview.</Alert>
       ) : p.level === 'early' ? (
         <Alert kind="info">
-          {hl}. Still early; firm conclusions need {p.established_dates}+ days.
+          {hl}. Still early; firm conclusions need {p.established_dates}+ forecast dates.
         </Alert>
       ) : (
         <Alert kind="success">{hl}.</Alert>

@@ -156,7 +156,7 @@ describe('Validation page', () => {
     setup(BASE);
     expect(screen.getByRole('status')).toHaveTextContent('Scoring');
     expect(await screen.findByText('Do BUY picks win?')).toBeInTheDocument();
-    expect(screen.getAllByText('14 days of results').length).toBe(2);
+    expect(screen.getAllByText('14 forecast dates scored').length).toBe(2);
     expect(screen.getByText('no results yet')).toBeInTheDocument();
     expect(screen.getByText(/forecast weekly and on material news/)).toBeInTheDocument();
     expect(screen.getAllByText('5-Day calls · 3 tickers · still early').length).toBe(2);
@@ -229,7 +229,9 @@ describe('Validation page', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Plans & Simulation' }));
     expect(
-      await screen.findByText('12 days of results so far (5-Day plans). Still early; firm conclusions need 30+ days.'),
+      await screen.findByText(
+        '12 forecast dates scored so far (5-Day plans). Still early; firm conclusions need 30+ forecast dates.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Does the model add edge?', { exact: false })).toBeInTheDocument();
     expect(

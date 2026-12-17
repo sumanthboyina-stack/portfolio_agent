@@ -11,7 +11,7 @@ Same numbers as before: `build_scorecards` / `compute_scorecard` / `plan_report`
 - [x] Section switch: Predictions | Plans & Simulation (tabs)
 
 ## Predictions section
-- [x] Three group blocks: Portfolio / Watchlist / Opportunities, "N days of results" with "5-Day calls · N tickers · level" (too early to judge / still early / established), hover text, watchlist "forecast weekly and on material news..." note, "no results yet"
+- [x] Three group blocks: Portfolio / Watchlist / Opportunities, "N forecast dates scored" with "5-Day calls · N tickers · level" (too early to judge / still early / established), hover text, watchlist "forecast weekly and on material news..." note, "no results yet"
 - [x] Checks grid: row per horizon x group, column per check, big value + coloured verdict pill, native-title hover text (what it means, likely range, verdict meaning) (Grid.tsx)
 - [x] Caption (hover hint, opportunities are market-only, price baselines skipped for long lists)
 - [x] Chart 1: average return vs SPY by rating per group, n in the bar text, thin groups (< 30) flagged; "No rated, evaluated predictions at this horizon yet."

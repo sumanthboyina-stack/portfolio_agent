@@ -6,7 +6,7 @@ test('Validation: group evidence, checks grid, history, Plans & Simulation', asy
   await page.goto('/validation');
   await expect(page.getByRole('heading', { name: /APEX Prediction Validation/ })).toBeVisible();
   await expect(page.getByText('Do BUY picks win?')).toBeVisible({ timeout: 45_000 }); // scoring may try to fetch prices first
-  await expect(page.getByText(/\d+ days of results/).first()).toBeVisible();
+  await expect(page.getByText(/\d+ forecast dates? scored/).first()).toBeVisible();
   await expect(page.getByText(/5-Day · Portfolio/)).toBeVisible();
   await expect(page.getByText('Average return vs SPY, by rating')).toBeVisible();
 

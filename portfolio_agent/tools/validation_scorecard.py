@@ -299,7 +299,7 @@ def _ranges_item(d: pd.DataFrame, n_dates: int) -> ScoreItem:
 _VERDICT_MEANING = {
     WORKING: "Looks real: the whole range is on the good side.",
     NOT_WORKING: "Looks like a real weakness: the whole range is on the bad side.",
-    UNPROVEN: "Could still be luck. More days of results will settle it.",
+    UNPROVEN: "Could still be luck. More forecast dates will settle it.",
     TOO_EARLY: f"Needs at least {MIN_DATES_FOR_VERDICT} prediction dates before we judge.",
     INFO_ONLY: "For information only. No target to judge it against.",
 }
@@ -341,7 +341,7 @@ _TAKEAWAY = {
 def takeaway(item: "ScoreItem") -> str:
     """One short plain-English line for the card."""
     if item.verdict == TOO_EARLY:
-        return "Too few days of results to judge."
+        return "Too few forecast dates scored to judge."
     return _TAKEAWAY.get(item.key, {}).get(item.verdict, "")
 
 

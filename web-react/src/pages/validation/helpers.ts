@@ -47,3 +47,12 @@ export function rollingMean(values: number[], window = 5): number[] {
     return s.reduce((a, b) => a + b, 0) / s.length;
   });
 }
+
+/** "15 forecast dates scored". A forecast date is a day APEX made predictions that has since been scored: not calendar days
+ *  (forecasts run weekly plus on news, so 15 dates can span 15 weeks). */
+export function forecastDates(n: number | null | undefined): string {
+  n = n ?? 0;
+  return `${n} forecast date${n === 1 ? '' : 's'} scored`;
+}
+export const FORECAST_DATE_HELP =
+  'A forecast date is a day on which APEX made predictions that have since matured and been scored. It is not a count of calendar days: forecasts run weekly and on news, so the dates can be weeks apart.';
