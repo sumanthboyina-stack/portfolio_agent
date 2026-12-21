@@ -192,3 +192,83 @@ def test_a_restricted_name_is_withheld_not_reported_as_dropped(two):
     ja, jb = a.get(P + "/opportunities?top_n=3").json(), b.get(P + "/opportunities?top_n=3").json()
     assert "DROP1" not in {x["ticker"] for x in ja["dropped"]} and "alice insider" not in a.get(P + "/opportunities?top_n=3").text
     assert "DROP1" in {x["ticker"] for x in jb["dropped"]}
+
+
+# ── what a pick rests on ─────────────────────────────────────────────────────
+PANEL = {"chen_verdict": "BULLISH (8/10) — Revenue growth is strong.", "malhotra_verdict": "NEUTRAL (5/10) — No valuation data in DB.",
+         "webb_verdict": "BULLISH (8/10) — Consensus is buy with 29% upside.", "varga_verdict": "NEUTRAL (6/10) — Policy is a mild headwind.",
+         "park_verdict": "BEARISH (3/10) — Headlines are negative."}
+
+
+def _opp_with_panel(ticker, score=6.0):
+    import json
+    with _db() as c:
+        c.execute("""INSERT INTO predictions (ticker, created_at, prediction, recommendation, horizon_days, as_of_date, scope, confidence,
+                     composite_score, conviction_score, trigger_type, prediction_role, reasoning, panel_summary)
+                     VALUES (?, datetime('now'), 'x', 'BUY', 21, date('now'), 'shared_market', 8, ?, 8, 'trending_opportunity', 'champion', 'why', ?)""",
+                  (ticker, score, json.dumps(PANEL)))
+        c.commit()
+
+
+def _seed_backing(ticker, *, valuation=True, research=True, technical=True, fundamentals=True, news=True):
+    from portfolio_agent.tools import fundamentals_db, news_db, research_db, risk_flags_db, valuation_db
+    if valuation:
+        with valuation_db._db() as c:
+            c.execute("INSERT INTO valuation (ticker, as_of_date, current_price, intrinsic_base, expected_value, margin_of_safety_pct, valuation_label) "
+                      "VALUES (?, date('now'), 100, 140, 135, 26.0, 'UNDERVALUED')", (ticker,))
+            c.commit()
+    if research:
+        with research_db._db() as c:
+            c.execute("INSERT INTO research (ticker, as_of_date, consensus, num_analysts, price_target_avg, upside_to_mean_pct) VALUES (?, date('now'), 'buy', 31, 130, 30.0)", (ticker,))
+            c.commit()
+    if technical:
+        with risk_flags_db._db() as c:
+            c.execute("INSERT INTO risk_flags (ticker, as_of_date, source, owner, flag, score, summary, raw_json) VALUES (?, date('now'), 'technical', '', 1, 3, 'Downtrend.', "
+                      "'{\"primary_trend\": \"DOWNTREND\", \"momentum\": \"BEARISH\"}')", (ticker,))
+            c.commit()
+    if fundamentals:
+        with fundamentals_db._db() as c:
+            c.execute("INSERT INTO fundamentals (ticker, as_of_date) VALUES (?, date('now'))", (ticker,))
+            c.commit()
+    if news:
+        with news_db._db() as c:
+            c.execute("INSERT INTO news_daily_update (as_of_date, ticker, row_type) VALUES (date('now'), ?, 'ticker')", (ticker,))
+            c.commit()
+
+
+def test_each_pick_carries_its_panel_valuation_analysts_and_flags(two):
+    a, _ = two
+    _opp_with_panel("FULL")
+    _seed_backing("FULL")
+    i = a.get(P + "/opportunities").json()["items"][0]
+    assert [p["key"] for p in i["panel"]] == ["fundamentals", "valuation", "research", "macro", "news"]
+    assert (i["panel"][0]["stance"], i["panel"][0]["score"]) == ("BULLISH", 8.0) and i["panel"][4]["stance"] == "BEARISH"
+    assert i["panel"][2]["text"].startswith("Consensus is buy")
+    assert (i["valuation"]["label"], i["valuation"]["margin_of_safety_pct"]) == ("UNDERVALUED", 26.0)
+    assert (i["analyst"]["consensus"], i["analyst"]["num_analysts"], i["analyst"]["upside_to_mean_pct"]) == ("buy", 31, 30.0)
+    t = next(f for f in i["flags"] if f["source"] == "technical")
+    assert t["flag"] is True and t["trend"] == "DOWNTREND" and t["momentum"] == "BEARISH"
+    assert i["data_gaps"] == [] and i["limited_data"] is False
+
+
+def test_a_pick_judged_on_thin_data_says_so(two):
+    a, _ = two
+    _opp_with_panel("THIN")                                  # nothing stored for it at all
+    _opp_with_panel("NODCF", score=5.0)
+    _seed_backing("NODCF", valuation=False)                  # only the DCF is missing
+    by = {i["ticker"]: i for i in a.get(P + "/opportunities").json()["items"]}
+    assert by["THIN"]["limited_data"] is True and set(by["THIN"]["data_gaps"]) == {"fundamentals", "research", "valuation", "news"}
+    assert by["THIN"]["valuation"] is None and by["THIN"]["analyst"] is None and by["THIN"]["flags"] == []
+    assert by["NODCF"]["data_gaps"] == ["valuation"] and by["NODCF"]["limited_data"] is False
+
+
+def test_the_viewers_own_risk_flag_is_theirs_alone(two):
+    from portfolio_agent.tools import risk_flags_db
+    a, b = two
+    _opp_with_panel("AAPL")
+    with risk_flags_db._db() as c:
+        c.execute("INSERT INTO risk_flags (ticker, as_of_date, source, owner, flag, score, summary) VALUES ('AAPL', date('now'), 'risk', 'owner-alice', 1, 2, 'alice concentration')")
+        c.commit()
+    src = lambda cl: {f["source"] for f in cl.get(P + "/opportunities").json()["items"][0]["flags"]}
+    assert "risk" in src(a) and "risk" not in src(b)
+    assert "alice concentration" not in b.get(P + "/opportunities").text

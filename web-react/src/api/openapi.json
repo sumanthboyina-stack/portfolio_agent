@@ -6947,6 +6947,58 @@
         "required": ["bands"],
         "title": "AllocationSet"
       },
+      "AnalystOut": {
+        "properties": {
+          "consensus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consensus"
+          },
+          "num_analysts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Analysts"
+          },
+          "price_target_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Target Avg"
+          },
+          "upside_to_mean_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upside To Mean Pct"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AnalystOut"
+      },
       "ApproveBody": {
         "properties": {
           "role": {
@@ -9754,6 +9806,83 @@
         "additionalProperties": false,
         "type": "object",
         "title": "FitOut"
+      },
+      "FlagOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["technical", "risk"],
+            "title": "Source"
+          },
+          "flag": {
+            "type": "boolean",
+            "title": "Flag",
+            "default": false
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          },
+          "momentum": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momentum"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["source"],
+        "title": "FlagOut"
       },
       "Freshness": {
         "properties": {
@@ -12897,6 +13026,55 @@
               }
             ],
             "title": "Rank Change"
+          },
+          "panel": {
+            "items": {
+              "$ref": "#/components/schemas/PanelScore"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Panel"
+          },
+          "valuation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analyst": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalystOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FlagOut"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Flags"
+          },
+          "data_gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Data Gaps"
+          },
+          "limited_data": {
+            "type": "boolean",
+            "title": "Limited Data",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -13235,6 +13413,52 @@
         "type": "object",
         "required": ["items", "total"],
         "title": "Page[TxnOut]"
+      },
+      "PanelScore": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Label"
+          },
+          "stance": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stance"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["key", "label", "text"],
+        "title": "PanelScore"
       },
       "PermissionOut": {
         "properties": {
@@ -17540,6 +17764,64 @@
         "type": "object",
         "required": ["segment", "lookback_days", "rows"],
         "title": "ValidationResponse"
+      },
+      "ValuationOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Label"
+          },
+          "margin_of_safety_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Of Safety Pct"
+          },
+          "intrinsic_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intrinsic Value"
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["label"],
+        "title": "ValuationOut"
       },
       "VersionRow": {
         "properties": {

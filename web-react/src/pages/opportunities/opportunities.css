@@ -214,3 +214,36 @@
   border-radius: 8px;
   color: #334155;
 }
+.oe-backing {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.oe-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.oe-pscore {
+  font-size: 12px;
+  padding: 1px 8px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 999px;
+  color: #334155;
+  cursor: help;
+}
+.oe-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: #334155;
+}
+.oe-fact {
+  cursor: help;
+}
+.oe-fact.neg {
+  color: #b91c1c;
+}

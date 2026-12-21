@@ -231,7 +231,9 @@ async def run_batch_morning(
     log.info("\n── Phase 4.5: Risk & Technical Flags ────────────────────────────", event_type="phase_start")
     try:
         from portfolio_agent.pipeline.daily.risk_technical import _run_daily_risk_technical
-        await _run_daily_risk_technical(apex_tickers, tracker=tracker)
+        # Technical flags are shared market math (no LLM), so today's Opportunity candidates get one too: the Opportunities cards show it.
+        from portfolio_agent.pipeline.daily.valuation import _todays_trending_opportunity_tickers
+        await _run_daily_risk_technical(list(dict.fromkeys(list(apex_tickers) + _todays_trending_opportunity_tickers())), tracker=tracker)
     except Exception as _rt_exc:
         log.warning(f"  [risk_technical] Phase skipped — {_rt_exc}", event_type="warning")
 

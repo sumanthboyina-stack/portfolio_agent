@@ -90,6 +90,9 @@ def opportunities(top_n: int = Query(8, ge=1, le=15), date: date_type | None = Q
 
     visible, withheld_raw = _viewable(ctx, ranked)
     withheld = [WithheldOut(ticker=t, status=lab["status"], reason=(str(lab["reason"])[:300] if lab["reason"] else None)) for t, lab in withheld_raw]
+    from portfolio_agent.services.views.opportunity_enrich import enrich, parse_panel
+
+    extra_by = enrich([str(o["ticker"]) for o in visible[:top_n]], ctx.actor)
     shown: list[OpportunityOut] = []
     for o in visible[:top_n]:
         t, label = str(o["ticker"]).upper(), o["_label"]
@@ -103,7 +106,7 @@ def opportunities(top_n: int = Query(8, ge=1, le=15), date: date_type | None = Q
             recommendation=o.get("recommendation"), composite_score=o.get("composite_score"), already_held=t in held,
             weight_pct=weights.get(t), compliance_status=label["status"], actionable=bool(label["cleared"]),
             note="Needs your own pre-clearance approval before any trade." if label["needs_approval"] else None,
-            why=(str(o["why"])[:1500] if o.get("why") else None), **extra))
+            why=(str(o["why"])[:1500] if o.get("why") else None), panel=parse_panel(o.get("panel_summary")), **extra_by.get(t, {}), **extra))
 
     dropped: list[DroppedOut] = []
     if prev_day:

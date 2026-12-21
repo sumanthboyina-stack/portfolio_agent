@@ -2184,6 +2184,17 @@ export interface components {
                 [key: string]: components["schemas"]["BandIn"];
             };
         };
+        /** AnalystOut */
+        AnalystOut: {
+            /** Consensus */
+            consensus?: string | null;
+            /** Num Analysts */
+            num_analysts?: number | null;
+            /** Price Target Avg */
+            price_target_avg?: number | null;
+            /** Upside To Mean Pct */
+            upside_to_mean_pct?: number | null;
+        };
         /** ApproveBody */
         ApproveBody: {
             /**
@@ -3010,6 +3021,29 @@ export interface components {
             current_weight_pct?: number | null;
             /** Sector Concentration Pct */
             sector_concentration_pct?: number | null;
+            /** As Of */
+            as_of?: string | null;
+        };
+        /** FlagOut */
+        FlagOut: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "technical" | "risk";
+            /**
+             * Flag
+             * @default false
+             */
+            flag: boolean;
+            /** Score */
+            score?: number | null;
+            /** Summary */
+            summary?: string | null;
+            /** Trend */
+            trend?: string | null;
+            /** Momentum */
+            momentum?: string | null;
             /** As Of */
             as_of?: string | null;
         };
@@ -3940,6 +3974,19 @@ export interface components {
             prev_rank?: number | null;
             /** Rank Change */
             rank_change?: number | null;
+            /** Panel */
+            panel?: components["schemas"]["PanelScore"][];
+            valuation?: components["schemas"]["ValuationOut"] | null;
+            analyst?: components["schemas"]["AnalystOut"] | null;
+            /** Flags */
+            flags?: components["schemas"]["FlagOut"][];
+            /** Data Gaps */
+            data_gaps?: string[];
+            /**
+             * Limited Data
+             * @default false
+             */
+            limited_data: boolean;
         };
         /** OutcomeRow */
         OutcomeRow: {
@@ -4043,6 +4090,19 @@ export interface components {
             next_cursor?: string | null;
             /** Total */
             total: number;
+        };
+        /** PanelScore */
+        PanelScore: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Stance */
+            stance?: string | null;
+            /** Score */
+            score?: number | null;
+            /** Text */
+            text: string;
         };
         /** PermissionOut */
         PermissionOut: {
@@ -5249,6 +5309,19 @@ export interface components {
             lookback_days: number;
             /** Rows */
             rows: components["schemas"]["MetricRow"][];
+        };
+        /** ValuationOut */
+        ValuationOut: {
+            /** Label */
+            label: string;
+            /** Margin Of Safety Pct */
+            margin_of_safety_pct?: number | null;
+            /** Intrinsic Value */
+            intrinsic_value?: number | null;
+            /** Current Price */
+            current_price?: number | null;
+            /** As Of */
+            as_of?: string | null;
         };
         /** VersionRow */
         VersionRow: {

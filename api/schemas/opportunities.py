@@ -9,6 +9,39 @@ from pydantic import Field
 from api.schemas.base import ApiModel
 
 
+class PanelScore(ApiModel):
+    key: str = Field(max_length=20)
+    label: str = Field(max_length=30)
+    stance: str | None = Field(None, max_length=20)     # BULLISH / NEUTRAL / BEARISH
+    score: float | None = None                          # 0-10
+    text: str = Field(max_length=400)                   # model-written: plain text, escaped by the client
+
+
+class ValuationOut(ApiModel):
+    label: str = Field(max_length=20)                   # UNDERVALUED / FAIRLY_VALUED / OVERVALUED
+    margin_of_safety_pct: float | None = None
+    intrinsic_value: float | None = None
+    current_price: float | None = None
+    as_of: str | None = Field(None, max_length=20)
+
+
+class AnalystOut(ApiModel):
+    consensus: str | None = Field(None, max_length=40)
+    num_analysts: int | None = None
+    price_target_avg: float | None = None
+    upside_to_mean_pct: float | None = None
+
+
+class FlagOut(ApiModel):
+    source: Literal["technical", "risk"]
+    flag: bool = False
+    score: float | None = None
+    summary: str | None = Field(None, max_length=300)
+    trend: str | None = Field(None, max_length=20)
+    momentum: str | None = Field(None, max_length=20)
+    as_of: str | None = Field(None, max_length=20)
+
+
 class OpportunityOut(ApiModel):
     rank: int
     ticker: str = Field(max_length=20)
@@ -28,6 +61,13 @@ class OpportunityOut(ApiModel):
     last_seen: str | None = Field(None, max_length=20)               # returning: the most recent earlier batch where it qualified
     prev_rank: int | None = None                                     # rank in the previous batch's list (as this viewer would have seen it)
     rank_change: int | None = None                                   # prev_rank - rank: positive = moved up
+    # What the pick rests on (stored data only).
+    panel: list[PanelScore] = Field(default_factory=list, max_length=5)
+    valuation: ValuationOut | None = None
+    analyst: AnalystOut | None = None
+    flags: list[FlagOut] = Field(default_factory=list, max_length=2)
+    data_gaps: list[str] = Field(default_factory=list, max_length=4)  # kinds of stored data it was judged without: fundamentals, research, valuation, news
+    limited_data: bool = False
 
 
 class WithheldOut(ApiModel):

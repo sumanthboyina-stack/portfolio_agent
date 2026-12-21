@@ -119,6 +119,107 @@ function History({ c }: { c: CtxItem | undefined }) {
   return <div className="oe-hist">{parts.flatMap((p, i) => (i === 0 ? [p] : [' · ', p]))}</div>;
 }
 
+const STANCE_COLOR: Record<string, string> = { BULLISH: '#059669', NEUTRAL: '#D97706', BEARISH: '#DC2626' };
+const VAL_STYLE: Record<string, { text: string; color: string; bg: string }> = {
+  UNDERVALUED: { text: 'Undervalued', color: '#047857', bg: '#d1fae5' },
+  FAIRLY_VALUED: { text: 'Fairly valued', color: '#b45309', bg: '#fef3c7' },
+  OVERVALUED: { text: 'Overvalued', color: '#b91c1c', bg: '#fee2e2' },
+};
+const GAP_TEXT: Record<string, string> = {
+  fundamentals: 'filings and fundamentals',
+  research: 'analyst coverage',
+  valuation: 'a DCF valuation',
+  news: 'recent news',
+};
+
+function pct(v: number | null | undefined, digits = 0): string {
+  return v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(digits)}%`;
+}
+
+/** What the pick rests on: the five analysts, the DCF, sell-side consensus and the technical read (stored data only). */
+function Backing({ o }: { o: Opp }) {
+  const v = o.valuation;
+  const a = o.analyst;
+  const panel = o.panel ?? [];
+  const flags = o.flags ?? [];
+  const tech = flags.find((f) => f.source === 'technical');
+  const risk = flags.find((f) => f.source === 'risk');
+  const vs = v ? VAL_STYLE[v.label] : undefined;
+  return (
+    <div className="oe-backing" data-testid={`backing-${o.ticker}`}>
+      {panel.length > 0 && (
+        <div className="oe-panel" aria-label="Analyst panel scores">
+          {panel.map((p) => (
+            <span
+              key={p.key}
+              className="oe-pscore"
+              style={{ borderColor: (p.stance && STANCE_COLOR[p.stance]) || '#CBD5E1' }}
+              title={`${p.label}${p.stance ? ` — ${p.stance}` : ''}${p.score != null ? ` (${p.score}/10)` : ''}: ${p.text}`}
+            >
+              {p.label.replace('Analyst research', 'Research')} <b>{p.score ?? '—'}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="oe-facts">
+        {v && vs ? (
+          <span
+            className="oe-chip"
+            style={{ color: vs.color, background: vs.bg }}
+            title={`DCF value ${v.intrinsic_value != null ? `$${v.intrinsic_value.toFixed(2)}` : '—'} vs price ${v.current_price != null ? `$${v.current_price.toFixed(2)}` : '—'} (as of ${v.as_of ?? '—'}).`}
+          >
+            {vs.text}
+            {v.margin_of_safety_pct != null ? ` · ${pct(v.margin_of_safety_pct)} margin of safety` : ''}
+          </span>
+        ) : (
+          <span
+            className="oe-chip flat"
+            title="The DCF runs after the predictions, so a first-time candidate has none yet."
+          >
+            no DCF yet
+          </span>
+        )}
+        {a ? (
+          <span
+            className="oe-fact"
+            title="Sell-side consensus: number of analysts, and upside from the current price to their mean price target."
+          >
+            Analysts: <b>{a.consensus ?? '—'}</b>
+            {a.num_analysts != null ? ` · ${a.num_analysts} covering` : ''}
+            {a.upside_to_mean_pct != null ? ` · target ${pct(a.upside_to_mean_pct)}` : ''}
+          </span>
+        ) : (
+          <span className="oe-fact muted" title="No analyst coverage stored for this ticker.">
+            Analysts: none stored
+          </span>
+        )}
+        {tech && (
+          <span
+            className={`oe-fact${tech.flag ? ' neg' : ''}`}
+            title={tech.summary ?? 'Technical read from the price history (trend, momentum, RSI, MACD).'}
+          >
+            {tech.flag ? '⚠ ' : ''}Technical: <b>{tech.trend ?? '—'}</b>
+            {tech.momentum ? ` · ${tech.momentum.toLowerCase()} momentum` : ''}
+          </span>
+        )}
+        {risk && (
+          <span className={`oe-fact${risk.flag ? ' neg' : ''}`} title={risk.summary ?? 'Your own risk check.'}>
+            {risk.flag ? '⚠ ' : ''}Your risk check{risk.score != null ? ` ${risk.score}/10` : ''}
+          </span>
+        )}
+        {o.limited_data && (
+          <span
+            className="oe-chip ret"
+            title={`Judged without ${(o.data_gaps ?? []).map((g) => GAP_TEXT[g] ?? g).join(', ')}. Treat the score as less certain.`}
+          >
+            limited data
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Trend({ o, previous }: { o: Opp; previous: string | null | undefined }) {
   if (!o.trend) return null;
   const since = previous ? ` Compared with the previous batch (${previous}).` : '';
@@ -324,6 +425,7 @@ function TopOpportunities({
                 </div>
               </div>
               <p className="oe-why">{o.why ?? '—'}</p>
+              <Backing o={o} />
               <History c={c} />
               {o.note && <div className="oe-note">{o.note}</div>}
             </div>
