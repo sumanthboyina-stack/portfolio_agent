@@ -92,6 +92,9 @@ def opportunities(top_n: int = Query(8, ge=1, le=15), date: date_type | None = Q
     withheld = [WithheldOut(ticker=t, status=lab["status"], reason=(str(lab["reason"])[:300] if lab["reason"] else None)) for t, lab in withheld_raw]
     from portfolio_agent.services.views.opportunity_enrich import enrich, parse_panel
 
+    from portfolio_agent.tools.company_names import get_company_names
+
+    names = get_company_names([str(o["ticker"]) for o in visible[:top_n]])
     extra_by = enrich([str(o["ticker"]) for o in visible[:top_n]], ctx.actor)
     shown: list[OpportunityOut] = []
     for o in visible[:top_n]:
@@ -102,7 +105,7 @@ def opportunities(top_n: int = Query(8, ge=1, le=15), date: date_type | None = Q
             extra["prev_rank"] = prev_rank.get(t)
             extra["rank_change"] = (prev_rank[t] - rank) if t in prev_rank else None
         shown.append(OpportunityOut(
-            rank=rank, ticker=t, call=o.get("call"), opportunity_score=o.get("opportunity_score"),
+            rank=rank, ticker=t, company_name=(names.get(t) or None), call=o.get("call"), opportunity_score=o.get("opportunity_score"),
             recommendation=o.get("recommendation"), composite_score=o.get("composite_score"), already_held=t in held,
             weight_pct=weights.get(t), compliance_status=label["status"], actionable=bool(label["cleared"]),
             note="Needs your own pre-clearance approval before any trade." if label["needs_approval"] else None,
@@ -134,14 +137,18 @@ def screener(request: Request, min_score: float = Query(2, ge=0, le=100), limit:
     has = bool(has_any_universe_data())
     latest = date.isoformat() if date else get_latest_signal_date()
     mine = set(load_watchlist_tickers_for(ctx))
+    from portfolio_agent.tools.company_names import get_company_names
+
+    signals = get_signals(latest, min_score=min_score) if latest else []
+    cnames = get_company_names([str(x["ticker"]) for x in signals])
     items: list[SignalOut] = []
-    for s in (get_signals(latest, min_score=min_score) if latest else []):
+    for s in signals:
         try:
             sigs = json.loads(s.get("signals_json") or "[]")
         except (TypeError, ValueError):
             sigs = []
         names = [str(x)[:80] for x in (sigs if isinstance(sigs, list) else list(sigs))][:30]
-        items.append(SignalOut(ticker=s["ticker"], tier=s.get("tier"), score=s.get("score"), signals=names, on_my_watchlist=s["ticker"] in mine))
+        items.append(SignalOut(ticker=s["ticker"], company_name=(cnames.get(str(s["ticker"]).upper()) or None), tier=s.get("tier"), score=s.get("score"), signals=names, on_my_watchlist=s["ticker"] in mine))
     page, nxt, total = paginate(items, limit=limit, cursor=cursor, secret=request.app.state.csrf_secret,
                                 fp=fingerprint("screener", latest, min_score))
     return ScreenerResponse(signal_date=latest, has_universe=has, items=page, next_cursor=nxt, total=total)

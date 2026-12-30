@@ -12880,6 +12880,18 @@
             "maxLength": 20,
             "title": "Ticker"
           },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
           "call": {
             "anyOf": [
               {
@@ -16592,6 +16604,18 @@
             "type": "string",
             "maxLength": 20,
             "title": "Ticker"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
           },
           "tier": {
             "anyOf": [

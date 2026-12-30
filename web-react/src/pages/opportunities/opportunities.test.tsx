@@ -251,6 +251,28 @@ describe('date picker', () => {
     expect(within(thin).getByText('limited data')).toHaveAttribute('title', expect.stringContaining('a DCF valuation'));
   });
 
+  it('shows the company name beside the ticker, on the picks and on the screener list', async () => {
+    setup({
+      opps: {
+        as_of: '2026-12-02',
+        latest: '2026-12-02',
+        available_dates: ['2026-12-02'],
+        withheld: [],
+        dropped: [],
+        items: [{ ...OPP, ticker: 'NVDA', company_name: 'NVIDIA CORP', rank: 1 }],
+      },
+      screener: {
+        signal_date: '2026-12-02',
+        has_universe: true,
+        total: 1,
+        next_cursor: null,
+        items: [{ ...SIG, company_name: 'ADVANCED MICRO DEVICES INC' }],
+      },
+    });
+    expect(await screen.findByText('NVIDIA CORP')).toBeInTheDocument();
+    expect(await screen.findByText('ADVANCED MICRO DEVICES INC')).toBeInTheDocument();
+  });
+
   it('starts on the latest batch, steps to the previous one and says it is not the latest', async () => {
     const calls = setup();
     expect(await screen.findByText(/Strong/)).toBeInTheDocument();

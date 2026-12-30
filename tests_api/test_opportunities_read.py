@@ -272,3 +272,17 @@ def test_the_viewers_own_risk_flag_is_theirs_alone(two):
     src = lambda cl: {f["source"] for f in cl.get(P + "/opportunities").json()["items"][0]["flags"]}
     assert "risk" in src(a) and "risk" not in src(b)
     assert "alice concentration" not in b.get(P + "/opportunities").text
+
+
+def test_picks_and_screener_signals_carry_the_company_name(two, monkeypatch):
+    from portfolio_agent.tools import company_names, universe_db
+    monkeypatch.setattr(company_names, "get_company_names", lambda ts: {t.upper(): f"{t.upper()} CORP" for t in ts if t.upper() != "NONAME"})
+    a, _ = two
+    _opp("NVDA")
+    _opp("NONAME", score=4.0)
+    with universe_db._db() as c:
+        c.execute("INSERT INTO screening_signals (ticker, signal_date, tier, signals_json, score) VALUES ('AMD', '2026-12-01', 't', '[\"x\"]', 5)")
+        c.commit()
+    by = {i["ticker"]: i["company_name"] for i in a.get(P + "/opportunities").json()["items"]}
+    assert by["NVDA"] == "NVDA CORP" and by["NONAME"] is None
+    assert a.get(P + "/screener").json()["items"][0]["company_name"] == "AMD CORP"

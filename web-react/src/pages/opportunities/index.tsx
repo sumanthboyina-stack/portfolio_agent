@@ -406,6 +406,11 @@ function TopOpportunities({
               <div className="oe-line">
                 <div className="oe-rank">#{o.rank}</div>
                 <div className="oe-ticker">{o.ticker}</div>
+                {o.company_name && (
+                  <span className="oe-name" title={o.company_name}>
+                    {o.company_name}
+                  </span>
+                )}
                 <span className="oe-call" style={{ color: style.color, background: style.bg }}>
                   {o.call ?? '—'}
                 </span>
@@ -555,6 +560,11 @@ function Screener({
                     >
                       {s.ticker}
                     </div>
+                    {s.company_name && (
+                      <span className="oe-name" title={s.company_name}>
+                        {s.company_name}
+                      </span>
+                    )}
                     <span
                       className="oe-call"
                       style={{ color: '#2563EB', background: '#EFF6FF' }}

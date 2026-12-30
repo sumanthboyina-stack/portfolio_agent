@@ -45,6 +45,7 @@ class FlagOut(ApiModel):
 class OpportunityOut(ApiModel):
     rank: int
     ticker: str = Field(max_length=20)
+    company_name: str | None = Field(None, max_length=200)
     call: str | None = Field(None, max_length=20)
     opportunity_score: float | None = None
     recommendation: str | None = Field(None, max_length=20)
@@ -96,6 +97,7 @@ class OpportunitiesResponse(ApiModel):
 
 class SignalOut(ApiModel):
     ticker: str = Field(max_length=20)
+    company_name: str | None = Field(None, max_length=200)
     tier: str | None = Field(None, max_length=30)
     score: float | None = None
     signals: list[str] = Field(default_factory=list, max_length=30)

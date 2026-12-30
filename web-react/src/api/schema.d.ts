@@ -3935,6 +3935,8 @@ export interface components {
             rank: number;
             /** Ticker */
             ticker: string;
+            /** Company Name */
+            company_name?: string | null;
             /** Call */
             call?: string | null;
             /** Opportunity Score */
@@ -4980,6 +4982,8 @@ export interface components {
         SignalOut: {
             /** Ticker */
             ticker: string;
+            /** Company Name */
+            company_name?: string | null;
             /** Tier */
             tier?: string | null;
             /** Score */

@@ -247,3 +247,11 @@
 .oe-fact.neg {
   color: #b91c1c;
 }
+.oe-name {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
